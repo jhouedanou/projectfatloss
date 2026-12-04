@@ -39,7 +39,15 @@ async function getToken() {
   await GoogleFitService.init(); // charge Google Identity Services
   return new Promise((resolve, reject) => {
     if (!tokenClient) {
-      tokenClient = window.google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: SCOPES, callback: () => {} });
+      // include_granted_scopes: false — sans cela, Google ajoute au jeton les
+      // autorisations déjà données à l'app (Google Fit, Drive), et l'API Google
+      // Health répond 403 « Request contains disallowed OAuth scope(s) ».
+      tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: SCOPES,
+        include_granted_scopes: false,
+        callback: () => {},
+      });
     }
     tokenClient.callback = (response) => {
       if (response.error) {

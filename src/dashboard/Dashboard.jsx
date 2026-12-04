@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Bike, Dumbbell, Flame, Footprints, MapPin, Plus, RefreshCw,
-  Scale, Target, Timer, Trash2, X,
+  Activity, ArrowDownRight, ArrowUpRight, Bike, CircleAlert, CircleCheck, Dumbbell, Flame, Footprints, MapPin, Plus,
+  RefreshCw, Scale, Target, Timer, Trash2, X,
 } from 'lucide-react';
 import {
   ACTIVITY_METRICS, KINDS, KIND_LABELS, PERIODS,
@@ -9,7 +9,7 @@ import {
   fatMassKg, grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
   weightSlopePerWeek,
 } from '../services/FitMetrics';
-import { getAllSessions, getFitDays, getFitMeta, getGoalKg, setGoalKg } from '../services/FitStore';
+import { getAllSessions, getFitDays, getGoalKg, setGoalKg } from '../services/FitStore';
 import { addWeightRecord, deleteWeightRecord, getWeightHistory } from '../services/WeightStorage';
 import { isHealthConnectApp } from '../services/HealthConnect';
 import {
@@ -17,7 +17,11 @@ import {
 } from './charts';
 import { ScaleImport } from './ScaleImport';
 import WeekSummary from './WeekSummary';
+import WeightSummary from './WeightSummary';
 import Sources from './Sources';
+import TabBar, { TABS, tabFromHash } from './TabBar';
+import { SyncLine } from './SyncStatus';
+import { getSources } from '../services/SyncStatus';
 import './Dashboard.css';
 
 const PERIOD_KEY = 'fit_period';
@@ -36,15 +40,6 @@ const signed = (value, decimals = 1) => {
 const hoursMinutes = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(Math.round(minutes % 60)).padStart(2, '0')}` : `${Math.round(minutes)} min`);
 
 const KIND_ICONS = { bike: Bike, strength: Dumbbell, walk: Footprints, other: Activity };
-
-/** « il y a 5 min », « il y a 3 h », « le 12 nov. ». */
-function ago(time) {
-  const minutes = Math.round((Date.now() - time) / 60000);
-  if (minutes < 1) return "à l'instant";
-  if (minutes < 60) return `il y a ${minutes} min`;
-  if (minutes < 24 * 60) return `il y a ${Math.round(minutes / 60)} h`;
-  return `le ${new Date(time).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
-}
 
 /** Écart chiffré : flèche + valeur, vert si l'évolution va dans le bon sens. */
 function Delta({ value, text, goodWhen = 'down', suffix = '' }) {
@@ -96,8 +91,9 @@ const COMPOSITION_TILES = [
  * @param {() => Promise<string|void>} [onGoogleFit] - site : import Google Fit
  * @param {() => void} onLogin - ouvre la connexion au compte
  * @param {{ email: string, hasPassword: boolean }|null} account - compte connecté
+ * @param {boolean} syncing - une lecture automatique est en cours (ouverture de l'app)
  */
-export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, signedIn, account }) {
+export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, signedIn, account, syncing = false }) {
   const [version, setVersion] = useState(0);
   const [periodKey, setPeriodKey] = useState(() => {
     try {
@@ -114,6 +110,16 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
   const [editGoal, setEditGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
   const [allSessions, setAllSessions] = useState(false);
+  // Onglet courant, lu dans l'adresse : le bouton Retour revient à l'onglet d'avant.
+  const [tab, setTab] = useState(() => tabFromHash(window.location.hash));
+  useEffect(() => {
+    const onHash = () => {
+      setTab(tabFromHash(window.location.hash));
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   const refresh = () => setVersion((v) => v + 1);
   const stamp = `${dataVersion}-${version}`;
@@ -122,7 +128,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
     records: getWeightHistory(),
     days: getFitDays(),
     sessions: getAllSessions(),
-    meta: getFitMeta(),
+    sources: getSources(),
     goalKg: getGoalKg(),
   }), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -285,34 +291,22 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
     refresh();
   };
 
-  const lastSync = Number(data.meta.lastSyncAt) || null;
+  const tabLabel = TABS.find((t) => t.id === tab).label;
 
   return (
     <div className="db">
-      {/* Synchro : d'où viennent les données et de quand elles datent */}
-      <div className="db-sync">
-        <div className="db-sync-copy">
-          <span className="db-sync-title">
-            {isHealthConnectApp() ? 'Health Connect' : signedIn ? 'Compte' : 'Données de cet appareil'}
-          </span>
-          <span className="db-sync-sub">
-            {lastSync ? `Activité lue ${ago(lastSync)}` : isHealthConnectApp() ? 'Activité pas encore lue' : 'Activité reçue du téléphone par le compte'}
-          </span>
-        </div>
-        <button type="button" className="db-btn" onClick={() => run(onSync)} disabled={busy}>
-          <RefreshCw size={16} className={busy ? 'db-spin' : ''} aria-hidden="true" />
-          {busy ? 'Synchro…' : 'Synchroniser'}
-        </button>
-      </div>
+      {/* Où en est la synchro, sur chaque onglet */}
+      <SyncLine sources={data.sources} reading={busy || syncing} onSync={() => run(onSync)} />
       {note && (
-        <p className={`db-note ${note.tone}`} role={note.tone === 'err' ? 'alert' : 'status'}>
-          {note.text}
-          {note.tone === 'err' && <button type="button" className="db-link" onClick={() => setNote(null)}>Fermer</button>}
-        </p>
+        <div className={`db-note ${note.tone}`} role={note.tone === 'err' ? 'alert' : 'status'}>
+          {note.tone === 'err' ? <CircleAlert size={18} aria-hidden="true" /> : <CircleCheck size={18} aria-hidden="true" />}
+          <p>{note.text}</p>
+          <button type="button" className="db-link" onClick={() => setNote(null)}>Fermer</button>
+        </div>
       )}
 
       {/* Pas encore d'activité : dire d'où elle vient et quoi faire */}
-      {!hasActivity && (
+      {tab === 'resume' && !hasActivity && (
         <div className="db-card db-setup">
           <h2>Vos données d'activité ne sont pas encore ici</h2>
           {isHealthConnectApp() ? (
@@ -348,9 +342,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
               </div>
               <p className="db-setup-more">
                 Sans l'application Android : le dossier Health Sync de Google Drive ou Google Health.{' '}
-                <button type="button" className="db-link" onClick={() => document.getElementById('src-title')?.scrollIntoView({ block: 'start' })}>
-                  Voir les sources de données
-                </button>
+                <a className="db-link" href="#donnees">Voir les sources de données</a>
               </p>
             </>
           )}
@@ -358,26 +350,43 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
       )}
 
         <>
-          <WeekSummary days={data.days} sessions={data.sessions} points={points} today={today} />
+          {tab === 'resume' ? (
+            <>
+              <WeightSummary
+                points={points}
+                latestRecord={latestRecord}
+                slope={slope}
+                goalKg={data.goalKg}
+                goalDate={goalDate}
+                onWeigh={() => setShowWeighIn(true)}
+              />
+              <WeekSummary days={data.days} sessions={data.sessions} points={points} today={today} />
+            </>
+          ) : (
+            <h2 className="sr-only">{tabLabel}</h2>
+          )}
 
-          <h2 className="db-section">Évolution</h2>
-          {/* Une seule rangée de filtres, au-dessus de tous les graphiques */}
-          <div className="db-periods" role="radiogroup" aria-label="Période affichée">
-            {PERIODS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                role="radio"
-                aria-checked={p.key === periodKey}
-                className={`db-period${p.key === periodKey ? ' active' : ''}`}
-                onClick={() => choosePeriod(p.key)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+          {/* Une seule rangée de filtres, au-dessus des graphiques des onglets Poids et Activité */}
+          {(tab === 'poids' || tab === 'activite') && (
+            <div className="db-periods" role="radiogroup" aria-label="Période affichée">
+              {PERIODS.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={p.key === periodKey}
+                  className={`db-period${p.key === periodKey ? ' active' : ''}`}
+                  onClick={() => choosePeriod(p.key)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="db-grid">
+            {tab === 'poids' && (
+            <>
             {/* ── Poids ─────────────────────────────────────────────── */}
             <section className="db-card db-weight" aria-labelledby="db-weight-title">
               <div className="db-card-head">
@@ -475,7 +484,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
 
             {/* ── Composition corporelle ───────────────────────────── */}
             {latestComposition && (
-              <section className="db-card" aria-labelledby="db-comp-title">
+              <section className="db-card db-wide db-comp" aria-labelledby="db-comp-title">
                 <div className="db-card-head">
                   <h3 id="db-comp-title">Composition corporelle</h3>
                   <span className="db-card-note">{shortDate(latestComposition.day)}</span>
@@ -515,7 +524,11 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
                 </p>
               </section>
             )}
+            </>
+            )}
 
+            {tab === 'activite' && (
+            <>
             {/* ── Activité ─────────────────────────────────────────── */}
             <section className="db-card db-activity" aria-labelledby="db-activity-title">
               <div className="db-card-head">
@@ -712,11 +725,25 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
                 </button>
               )}
             </section>
+            </>
+            )}
 
-            <Sources run={run} busy={busy} onSync={onSync} onGoogleFit={onGoogleFit} signedIn={signedIn} account={account} />
+            {tab === 'donnees' && (
+              <Sources
+                run={run}
+                busy={busy || syncing}
+                onSync={onSync}
+                onGoogleFit={onGoogleFit}
+                signedIn={signedIn}
+                account={account}
+                sources={data.sources}
+              />
+            )}
           </div>
 
         </>
+
+      <TabBar current={tab} />
 
       {/* Feuille « pesée » : saisie, capture de la balance, dernières pesées */}
       {showWeighIn && (
