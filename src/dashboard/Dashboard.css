@@ -766,3 +766,26 @@
 
 @media (min-width: 640px) { .db-comp .db-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .db-comp .db-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ── Évolution de la composition ─────────────────────────────────── */
+.cd-metrics { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.cd-metric {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--sep-op);
+  border-radius: 100px;
+  background: var(--surface-2);
+  color: var(--label-2);
+  font: 600 0.8125rem var(--font-text);
+  cursor: pointer;
+}
+.cd-metric.active { background: var(--surface-3); border-color: var(--label-2); color: var(--label); }
+.cd-metric:active { background: var(--surface-3); }
+.cd-metric:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.cd-table { margin-top: 12px; }
+.cd-table tbody th { font-weight: 500; }
+.cd .db-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+@media (min-width: 640px) { .cd .db-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.db-comp .db-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) { .db-comp .db-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .db-comp .db-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

@@ -214,6 +214,128 @@ export function WeightChart({ points, goalKg = null, height = 220 }) {
   );
 }
 
+// ── Courbe d'une mesure ──────────────────────────────────────────────
+
+/**
+ * Courbe d'une mesure dans le temps (un point par mesure, reliés).
+ * @param {Array<{ day, t, value }>} points - du plus ancien au plus récent
+ * @param {string} label - nom de la mesure, pour la description
+ * @param {(value:number) => string} format - valeur avec son unité
+ */
+export function MeasureChart({ points, label, format, decimals = 1, height = 200 }) {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState(null);
+  const pad = { top: 12, right: 14, bottom: 26, left: 44 };
+
+  const scale = useMemo(() => {
+    if (!points.length || !width) return null;
+    const values = points.map((p) => p.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const margin = Math.max((max - min) * 0.15, 10 ** -decimals);
+    const ticks = niceTicks(min - margin, max + margin, 3);
+    const y0 = Math.min(ticks[0], min - margin);
+    const y1 = Math.max(ticks[ticks.length - 1], max + margin);
+    const t0 = points[0].t;
+    const t1 = points[points.length - 1].t;
+    const innerW = width - pad.left - pad.right;
+    const innerH = height - pad.top - pad.bottom;
+    return {
+      ticks,
+      innerW,
+      x: (t) => pad.left + (t1 === t0 ? innerW / 2 : ((t - t0) / (t1 - t0)) * innerW),
+      y: (v) => pad.top + (1 - (v - y0) / (y1 - y0)) * innerH,
+    };
+  }, [points, width, height, decimals]);
+
+  const xTicks = (() => {
+    if (!scale) return [];
+    const count = Math.max(2, Math.min(5, Math.floor(scale.innerW / 80), points.length));
+    const picked = new Map();
+    for (let i = 0; i < count; i += 1) {
+      const point = points[Math.round((i / (count - 1)) * (points.length - 1))];
+      picked.set(point.day, point);
+    }
+    return [...picked.values()];
+  })();
+
+  const onMove = (event) => {
+    if (!scale) return;
+    const px = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    let best = 0;
+    points.forEach((p, i) => {
+      if (Math.abs(scale.x(p.t) - px) < Math.abs(scale.x(points[best].t) - px)) best = i;
+    });
+    setHover(best);
+  };
+
+  const first = points[0];
+  const last = points[points.length - 1];
+  const active = hover != null ? points[hover] : null;
+
+  return (
+    <div ref={ref} className="viz" style={{ height }}>
+      {scale && (
+        <>
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={`${label} : ${format(first.value)} le ${shortDate(first.day)}, ${format(last.value)} le ${shortDate(last.day)}`}
+            onPointerMove={onMove}
+            onPointerDown={onMove}
+            onPointerLeave={() => setHover(null)}
+          >
+            {scale.ticks.map((tick) => (
+              <g key={tick}>
+                <line className="viz-grid" x1={pad.left} x2={width - pad.right} y1={scale.y(tick)} y2={scale.y(tick)} />
+                <text className="viz-axis" x={pad.left - 8} y={scale.y(tick)} dy="0.32em" textAnchor="end">
+                  {fmtNumber(tick, tick % 1 ? Math.max(1, decimals) : 0)}
+                </text>
+              </g>
+            ))}
+            {xTicks.map((p, i) => (
+              <text
+                key={p.day}
+                className="viz-axis"
+                x={scale.x(p.t)}
+                y={height - 8}
+                textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
+              >
+                {shortDate(p.day)}
+              </text>
+            ))}
+            <polyline
+              fill="none"
+              stroke={MEASURE_COLOR}
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              points={points.map((p) => `${scale.x(p.t)},${scale.y(p.value)}`).join(' ')}
+            />
+            {points.length <= 40 && points.map((p) => (
+              <circle key={p.day} className="viz-ring" cx={scale.x(p.t)} cy={scale.y(p.value)} r="3.5" fill={MEASURE_COLOR} />
+            ))}
+            <circle className="viz-ring" cx={scale.x(last.t)} cy={scale.y(last.value)} r="4.5" fill={MEASURE_COLOR} />
+            {active && (
+              <g>
+                <line className="viz-cross" x1={scale.x(active.t)} x2={scale.x(active.t)} y1={pad.top} y2={height - pad.bottom} />
+                <circle className="viz-ring" cx={scale.x(active.t)} cy={scale.y(active.value)} r="5" fill={MEASURE_COLOR} />
+              </g>
+            )}
+          </svg>
+          {active && (
+            <Tooltip x={scale.x(active.t)} y={pad.top} width={width}>
+              <div className="viz-tip-title">{longDate(active.day)}</div>
+              <TipRow color={MEASURE_COLOR} value={format(active.value)} label={label.toLowerCase()} />
+            </Tooltip>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // ── Barres d'activité ────────────────────────────────────────────────
 
 /**
