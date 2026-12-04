@@ -200,3 +200,15 @@ Illustration de l'exercice, nom, charge, consignes, puis la barre flottante (lis
 - Empiler des sur-titres en petites majuscules (« PROCHAINE SÉANCE CONSEILLÉE », « JOUR 1 », « VÉLO »).
 - Mettre deux actions primaires rouges l'une au-dessus de l'autre.
 - Laisser l'interface passer en anglais selon la langue du navigateur.
+
+## Tableau de bord (depuis décembre 2026)
+
+L'application n'a plus qu'un écran, découpé en quatre onglets (Résumé, Poids, Activité, Données). Règles propres à cet écran :
+
+- **Barre d'onglets** : fond `bg-el`, 64 px, filet haut ; icône + libellé ; l'onglet courant en `acc`. À partir de 900 px, la barre devient une rangée sous l'en-tête et l'onglet courant prend un fond `surface-3`.
+- **Un seul grand chiffre par onglet** : le poids (52 px) sur Résumé, 40 px sur Poids. Les autres chiffres restent à la taille d'une tuile.
+- **Échelle de texte** : 12, 13, 14, 17, 20, 22 px, plus les deux tailles de grand chiffre. Rien sous 12 px.
+- **Couleurs de données** : violet `#9085e9` pour une mesure seule ; vélo bleu, musculation orange, marche vert d'eau, autre jaune. Vert `ok` et orange `warn` ne servent qu'au sens « bon / à surveiller », toujours avec une flèche ou une icône.
+- **Zones tactiles** : 44 px au moins, liens compris.
+- **Messages** : une erreur dit la cause, puis l'action ; jamais de texte technique brut. Icône + texte + bouton « Fermer ».
+

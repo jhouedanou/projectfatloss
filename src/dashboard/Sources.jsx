@@ -4,6 +4,8 @@ import { getDriveSettings, importFromDrive, parseFolderIds, setDriveSettings } f
 import { importFromGoogleHealth } from '../services/GoogleHealth';
 import { isHealthConnectApp } from '../services/HealthConnect';
 import { setAccountPassword } from '../services/AuthService';
+import { trackSource } from '../services/SyncStatus';
+import { SourceState } from './SyncStatus';
 
 /** « 1 nouvelle séance », « 3 nouvelles séances » : chaque mot prend un s. */
 const plural = (count, words) => `${count} ${words.split(' ').map((w) => (count > 1 && w !== 'de' ? `${w}s` : w)).join(' ')}`;
@@ -17,8 +19,9 @@ const plural = (count, words) => `${count} ${words.split(' ').map((w) => (count 
  * @param {() => Promise<string|void>} [onGoogleFit] - site : import Google Fit
  * @param {boolean} signedIn
  * @param {{ email: string, hasPassword: boolean }|null} account - compte connecté
+ * @param {Object} sources - état de chaque source (dernière lecture, erreur)
  */
-export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, account }) {
+export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, account, sources = {} }) {
   const [settings, setSettings] = useState(() => getDriveSettings());
   const [folderUrl, setFolderUrl] = useState(settings.folderUrl);
   const [apiKey, setApiKey] = useState(settings.savedApiKey);
@@ -48,18 +51,18 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
     }
     setFolderError('');
     setSettings(setDriveSettings({ folderUrl: url, ...(apiKey.trim() || settings.savedApiKey ? { apiKey: apiKey.trim() } : {}) }));
-    run(async () => {
+    run(() => trackSource('healthSync', async () => {
       const result = await importFromDrive();
       setSettings(getDriveSettings());
       const skipped = result.other ? ` ${plural(result.other, 'autre fichier')} non lu${result.other > 1 ? 's' : ''} (format inconnu).` : '';
       return `Health Sync : ${plural(result.files, 'fichier')} de séances, ${plural(result.sessions, 'nouvelle séance')}.${skipped}`;
-    });
+    }));
   };
 
-  const readGoogleHealth = () => run(async () => {
+  const readGoogleHealth = () => run(() => trackSource('googleHealth', async () => {
     const result = await importFromGoogleHealth();
     return `Google Health : ${plural(result.days, 'jour')} de pas, ${plural(result.weights, 'nouvelle pesée')}.`;
-  });
+  }));
 
   return (
     <section className="db-card db-wide src" aria-labelledby="src-title">
@@ -77,9 +80,10 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
                 ? 'Pas, calories, distance, séances et pesées du téléphone.'
                 : "L'application Android lit Health Connect et envoie tout ici par votre compte. Un site web ne peut pas lire Health Connect."}
             </p>
+            <SourceState state={isHealthConnectApp() ? sources.healthConnect : sources.account} />
           </div>
           <button type="button" className="db-btn small" onClick={() => run(onSync)} disabled={busy}>
-            {isHealthConnectApp() ? 'Lire' : signedIn ? 'Recevoir' : 'Se connecter'}
+            {isHealthConnectApp() ? 'Lire' : signedIn ? 'Synchroniser' : 'Se connecter'}
           </button>
           {needsPassword && (
             <form className="src-password" onSubmit={savePassword}>
@@ -132,13 +136,14 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
                 <input id="src-key" type="text" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
               </>
             )}
-            <p className="src-hint">
+            <SourceState state={sources.healthSync} />
+            <p className="src-hint" hidden={!!sources.healthSync}>
               {settings.lastSyncAt
                 ? `Dernière lecture : ${new Date(settings.lastSyncAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`
                 : 'Sans lien, une connexion Google est demandée pour chercher le dossier dans votre Drive.'}
             </p>
           </div>
-          <button type="button" className="db-btn small" onClick={readDrive} disabled={busy}>Lire le dossier</button>
+          <button type="button" className="db-btn small" onClick={readDrive} disabled={busy}>{sources.healthSync && !sources.healthSync.ok ? 'Réessayer' : 'Lire le dossier'}</button>
         </li>
 
         {!isHealthConnectApp() && (
@@ -150,8 +155,9 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
                 Pas et pesées de votre compte Google Health. À l'essai : il faut d'abord activer « Google Health API »
                 dans la console Google Cloud du projet.
               </p>
+              <SourceState state={sources.googleHealth} />
             </div>
-            <button type="button" className="db-btn small" onClick={readGoogleHealth} disabled={busy}>Connecter</button>
+            <button type="button" className="db-btn small" onClick={readGoogleHealth} disabled={busy}>{sources.googleHealth ? (sources.googleHealth.ok ? 'Relire' : 'Réessayer') : 'Connecter'}</button>
           </li>
         )}
 
@@ -161,6 +167,7 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
             <div className="src-copy">
               <strong>Google Fit</strong>
               <p>Pas, calories, distance et séances. Google ferme ce service fin 2026.</p>
+              <SourceState state={sources.googleFit} />
             </div>
             <button type="button" className="db-btn small" onClick={() => run(onGoogleFit)} disabled={busy}>Importer</button>
           </li>

@@ -37,16 +37,17 @@ function totals(daily) {
  * @param {'up'|'down'} goodWhen - sens d'une bonne évolution
  */
 function Compare({ current, previous, format, goodWhen = 'up', threshold = 0.5 }) {
-  if (current == null || previous == null) return <span className="wk-chip none">pas de comparaison</span>;
+  if (current == null || previous == null) return <span className="wk-chip none">–</span>;
   const diff = current - previous;
   if (Math.abs(diff) < threshold) {
-    return <span className="wk-chip same"><Equal size={13} aria-hidden="true" /> comme la semaine d'avant</span>;
+    return <span className="wk-chip same" aria-label="comme la semaine d'avant"><Equal size={13} aria-hidden="true" /> stable</span>;
   }
   const good = goodWhen === 'up' ? diff > 0 : diff < 0;
   const Icon = diff > 0 ? ArrowUp : ArrowDown;
+  // Texte court dans la tuile ; la phrase entière est lue par les lecteurs d'écran.
   return (
-    <span className={`wk-chip ${good ? 'good' : 'less'}`}>
-      <Icon size={13} aria-hidden="true" /> {format(Math.abs(diff))} {diff > 0 ? 'de plus' : 'de moins'}
+    <span className={`wk-chip ${good ? 'good' : 'less'}`} aria-label={`${format(Math.abs(diff))} ${diff > 0 ? 'de plus' : 'de moins'} que la semaine d'avant`}>
+      <Icon size={13} aria-hidden="true" /> {format(Math.abs(diff))}
     </span>
   );
 }
@@ -155,9 +156,11 @@ export default function WeekSummary({ days, sessions, points, today }) {
       </ul>
 
       <div className="wk-hero">
-        <Footprints size={34} className="wk-hero-icon" aria-hidden="true" />
-        <div className="wk-hero-value">{now.steps != null ? fmt(now.steps) : '–'}</div>
-        <div className="wk-hero-label">pas au total</div>
+        <div className="wk-hero-value">
+          <Footprints size={22} className="wk-hero-icon" aria-hidden="true" />
+          {now.steps != null ? fmt(now.steps) : '–'}
+          <span className="wk-hero-label"> pas</span>
+        </div>
         <div className="wk-chips">
           {best && <span className="wk-chip good"><Star size={13} aria-hidden="true" /> Meilleur jour · {fmt(best.steps)}</span>}
           {now.stepsPerDay != null && <span className="wk-chip same"><Footprints size={13} aria-hidden="true" /> {fmt(now.stepsPerDay)} pas par jour</span>}
@@ -190,9 +193,10 @@ export default function WeekSummary({ days, sessions, points, today }) {
           <Compare current={week.weight} previous={week.weightBefore} format={(n) => `${fmt(n, 1)} kg`} goodWhen="down" threshold={0.05} />
         </Stat>
       </div>
-      {inProgress && (
-        <p className="db-caption">Semaine en cours : comparée {elapsed === 1 ? 'au lundi' : `aux ${elapsed} premiers jours`} de la semaine d'avant (poids : semaine entière).</p>
-      )}
+      <p className="db-caption">
+        Flèches : écart avec la semaine d'avant
+        {inProgress ? ` (${elapsed === 1 ? 'son lundi' : `ses ${elapsed} premiers jours`} ; poids : semaine entière)` : ''}.
+      </p>
     </section>
   );
 }

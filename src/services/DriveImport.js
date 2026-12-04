@@ -201,7 +201,12 @@ async function getDriveToken() {
   await GoogleFitService.init(); // charge Google Identity Services
   return new Promise((resolve, reject) => {
     if (!tokenClient) {
-      tokenClient = window.google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE, callback: () => {} });
+      tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_SCOPE,
+        include_granted_scopes: false, // jeton limité à Drive
+        callback: () => {},
+      });
     }
     tokenClient.callback = (response) => {
       if (response.error) {

@@ -6,17 +6,18 @@ Une seule personne : environ 147 kg pour 1,78 m, qui veut perdre du poids sur la
 
 ## Ce que fait l'app
 
-Un seul écran : un **tableau de bord** pour suivre le poids et l'activité. L'app ne guide plus de séance, ne propose plus de programme et ne note plus les repas.
+Un **tableau de bord** pour suivre le poids et l'activité. L'app ne guide plus de séance, ne propose plus de programme et ne note plus les repas.
 
-0. **Résumé de la semaine** (en haut) : un anneau de pas par jour, le total de pas, puis kilomètres, calories, sport, séances et poids moyen, chacun comparé à la semaine d'avant. Flèches pour revenir aux semaines passées.
-1. **Poids** : dernière pesée, tendance (moyenne des 7 derniers jours pesés), écart sur la période, rythme par semaine, poids visé et date estimée.
-2. **Composition corporelle** (balance à impédance) : graisse, masse grasse, muscles, graisse viscérale, eau, IMC, avec leur évolution.
-3. **Activité** : pas, minutes de sport, calories actives, distance ; comparaison avec la période d'avant ; graphique par jour, semaine ou mois.
-4. **Régularité** : calendrier des 16 dernières semaines, jours de sport d'affilée.
-5. **Semaine par semaine** : poids moyen, écart, pas, sport, calories — pour lire le lien entre activité et poids.
-6. **Séances** : temps par famille (vélo, musculation, marche et course, autre) et liste des séances.
+Quatre onglets, en bas sur téléphone, en rangée sous l'en-tête sur grand écran. L'onglet est dans l'adresse (`#poids`…) : le bouton Retour revient à l'onglet d'avant.
 
-Un filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique à la partie « Évolution » (points 1 à 6).
+| Onglet | Contenu |
+|---|---|
+| **Résumé** | Le poids d'abord (dernière pesée, tendance, écart sur 7 jours, rythme, reste à perdre), puis la semaine : un anneau de pas par jour, le total, et six tuiles comparées à la semaine d'avant. |
+| **Poids** | Courbe de tendance et pesées, poids visé et date estimée, composition corporelle (graisse, masse grasse, muscles, viscérale, eau, IMC). |
+| **Activité** | Pas, sport, calories actives, distance, comparés à la période d'avant ; régularité sur 16 semaines ; tableau semaine par semaine ; séances. |
+| **Données** | État de chaque source (dernière lecture, erreur expliquée, bouton pour réessayer) et réglages des sources. |
+
+Le filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique aux onglets Poids et Activité. En haut de chaque onglet, une ligne dit où en est la synchro (« À jour · il y a 5 min », « Lecture en cours… », « Google Health : erreur de lecture »).
 
 ## D'où viennent les données
 
@@ -27,7 +28,7 @@ Un filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique à la partie « �
 - **Pesée** : saisie à la main ou capture d'écran de l'app de la balance oraimo, lue sur l'appareil.
 - **Historique de l'ancienne app** (séances guidées, vélo coché, pas) : toujours lu, jamais modifié.
 
-Code : `src/dashboard/` (écran, graphiques), `src/services/FitStore.js` (stockage), `FitSync.js`, `DriveImport.js`, `GoogleHealth.js` (imports), `FitMetrics.js` (calculs), `SyncService.js` (compte).
+Code : `src/dashboard/` (écran, graphiques), `src/services/FitStore.js` (stockage), `FitSync.js`, `DriveImport.js`, `GoogleHealth.js` (imports), `FitMetrics.js` (calculs), `SyncService.js` (compte), `SyncStatus.js` (état et messages d'erreur par source).
 
 ## Ton
 
