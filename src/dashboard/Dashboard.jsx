@@ -6,7 +6,7 @@ import {
 import {
   ACTIVITY_METRICS, KINDS, KIND_LABELS, PERIODS,
   activityWeightLink, addDays, bucketActivity, currentStreak, dailyActivity, dayDate, dayKey, diffDays,
-  fatMassKg, grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
+  grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
   weightSlopePerWeek,
 } from '../services/FitMetrics';
 import { getAllSessions, getFitDays, getGoalKg, setGoalKg } from '../services/FitStore';
@@ -19,6 +19,7 @@ import { ScaleImport } from './ScaleImport';
 import WeekSummary from './WeekSummary';
 import WeightSummary from './WeightSummary';
 import Sources from './Sources';
+import CompositionDetail, { COMPOSITION_METRICS } from './CompositionDetail';
 import TabBar, { TABS, tabFromHash } from './TabBar';
 import { SyncLine } from './SyncStatus';
 import { getSources } from '../services/SyncStatus';
@@ -73,16 +74,6 @@ function Tile({ icon: Icon, label, value, unit, delta, spark, hint }) {
     </div>
   );
 }
-
-// Valeurs de composition montrées en tuiles : lecture d'un point pesé.
-const COMPOSITION_TILES = [
-  { key: 'bodyFat', label: 'Graisse', unit: '%', decimals: 1, better: 'down', read: (p) => p.composition?.bodyFat },
-  { key: 'fatMass', label: 'Masse grasse', unit: 'kg', decimals: 1, better: 'down', read: fatMassKg },
-  { key: 'muscleKg', label: 'Muscles', unit: 'kg', decimals: 1, better: 'up', read: (p) => p.composition?.muscleKg },
-  { key: 'visceral', label: 'Graisse viscérale', unit: '', decimals: 0, better: 'down', read: (p) => p.composition?.visceral },
-  { key: 'water', label: 'Eau', unit: '%', decimals: 1, better: 'up', read: (p) => p.composition?.water },
-  { key: 'bmi', label: 'IMC', unit: '', decimals: 1, better: 'down', read: (p) => p.composition?.bmi },
-];
 
 /**
  * Tableau de bord : poids, composition, activité.
@@ -490,7 +481,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
                   <span className="db-card-note">{shortDate(latestComposition.day)}</span>
                 </div>
                 <div className="db-tiles">
-                  {COMPOSITION_TILES.map((tile) => {
+                  {COMPOSITION_METRICS.map((tile) => {
                     const value = Number(tile.read(latestComposition));
                     if (!(value > 0)) return null;
                     const ref = compositionRef ? Number(tile.read(compositionRef)) : NaN;
@@ -523,6 +514,11 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
                   Mesures de la balance à impédance : elles varient d'un jour à l'autre, c'est l'évolution sur plusieurs semaines qui compte.
                 </p>
               </section>
+            )}
+
+            {/* ── Évolution de chaque mesure de la balance ─────────── */}
+            {latestComposition && (
+              <CompositionDetail points={compositionPoints} from={from} periodLabel={period.days ? period.label : ''} />
             )}
             </>
             )}

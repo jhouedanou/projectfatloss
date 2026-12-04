@@ -13,7 +13,7 @@ Quatre onglets, en bas sur téléphone, en rangée sous l'en-tête sur grand éc
 | Onglet | Contenu |
 |---|---|
 | **Résumé** | Le poids d'abord (dernière pesée, tendance, écart sur 7 jours, rythme, reste à perdre), puis la semaine : un anneau de pas par jour, le total, et six tuiles comparées à la semaine d'avant. |
-| **Poids** | Courbe de tendance et pesées, poids visé et date estimée, composition corporelle (graisse, masse grasse, muscles, viscérale, eau, IMC). |
+| **Poids** | Courbe de tendance et pesées, poids visé et date estimée, composition corporelle (graisse, masse grasse, muscles, viscérale, eau, protéines, masse osseuse, IMC, métabolisme de base), puis l'évolution de chaque mesure : courbe, repères (début, fin, écart, plus bas, plus haut) et liste des mesures. |
 | **Activité** | Pas, sport, calories actives, distance, comparés à la période d'avant ; régularité sur 16 semaines ; tableau semaine par semaine ; séances. |
 | **Données** | État de chaque source (dernière lecture, erreur expliquée, bouton pour réessayer) et réglages des sources. |
 
