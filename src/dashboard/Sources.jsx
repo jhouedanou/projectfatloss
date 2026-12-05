@@ -29,8 +29,14 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
   const [password, setPassword] = useState('');
   const [passwordSet, setPasswordSet] = useState(false);
 
-  // Compte Google sans mot de passe : l'APK ne peut pas s'y connecter.
-  const needsPassword = !isHealthConnectApp() && account && !account.hasPassword && !passwordSet;
+  const [passwordOpen, setPasswordOpen] = useState(false);
+
+  // Site, compte connecté. Sans mot de passe, l'APK ne peut pas s'y connecter :
+  // le formulaire est ouvert d'office. Avec un mot de passe (peut-être oublié),
+  // un bouton l'ouvre pour en choisir un nouveau.
+  const canSetPassword = !isHealthConnectApp() && !!account;
+  const hasPassword = !!account?.hasPassword || passwordSet;
+  const showPasswordForm = canSetPassword && (passwordOpen || !hasPassword);
 
   const savePassword = (event) => {
     event.preventDefault();
@@ -39,6 +45,7 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
       if (!result.success) throw new Error(result.error);
       setPassword('');
       setPasswordSet(true);
+      setPasswordOpen(false);
       return `Mot de passe enregistré. Dans l'application Android, connectez-vous avec ${result.email} et ce mot de passe.`;
     });
   };
@@ -85,11 +92,20 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
           <button type="button" className="db-btn small" onClick={() => run(onSync)} disabled={busy}>
             {isHealthConnectApp() ? 'Lire' : signedIn ? 'Synchroniser' : 'Se connecter'}
           </button>
-          {needsPassword && (
+          {canSetPassword && hasPassword && !passwordOpen && (
+            <div className="src-password">
+              <button type="button" className="db-btn small" onClick={() => setPasswordOpen(true)}>
+                Changer le mot de passe de l'application Android
+              </button>
+            </div>
+          )}
+          {showPasswordForm && (
             <form className="src-password" onSubmit={savePassword}>
               <p>
-                L'application Android n'a pas la connexion Google. Choisissez un mot de passe pour vous y connecter
-                avec <strong>{account.email}</strong>.
+                {hasPassword
+                  ? 'Mot de passe oublié ? Choisissez-en un nouveau. Dans l\'application Android, connectez-vous avec '
+                  : 'L\'application Android n\'a pas la connexion Google. Choisissez un mot de passe pour vous y connecter avec '}
+                <strong>{account.email}</strong>.
               </p>
               <label className="src-field" htmlFor="src-password">Mot de passe pour l'application Android</label>
               <input
@@ -103,7 +119,12 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
                 required
               />
               <p id="src-password-hint" className="src-hint">Au moins 6 caractères. Votre connexion Google sur le site reste inchangée.</p>
-              <button type="submit" className="db-btn small" disabled={busy}>Enregistrer le mot de passe</button>
+              <div className="src-password-actions">
+                <button type="submit" className="db-btn small" disabled={busy}>Enregistrer le mot de passe</button>
+                {hasPassword && (
+                  <button type="button" className="db-btn small" onClick={() => { setPasswordOpen(false); setPassword(''); }}>Annuler</button>
+                )}
+              </div>
             </form>
           )}
         </li>

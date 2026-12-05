@@ -16,7 +16,7 @@ Cinq onglets, en bas sur téléphone, en rangée sous l'en-tête sur grand écra
 | **Séance** | Le circuit du jour (lundi à samedi ; dimanche, vélo seul) : 5 exercices, chacun avec sa fiche (illustration, charge, consigne, lien « Tutoriel vidéo »), 4 tours. Deux façons de le faire : la **séance guidée** plein écran (un exercice à la fois, répétitions comptées à voix haute, repos enchaînés, pause, « Passer ») ou la liste avec les tours à cocher et un chrono qui signale les 30 min. Puis le vélo pour compléter (20, 30 ou 45 min) et le calcul du jour : déficit demandé par l'objectif, part du sport, reste à retirer de l'assiette. |
 | **Poids** | Courbe de tendance et pesées, poids visé et date estimée, composition corporelle (graisse, masse grasse, muscles, viscérale, eau, protéines, masse osseuse, IMC, métabolisme de base), puis l'évolution de chaque mesure : courbe, repères (début, fin, écart, plus bas, plus haut) et liste des mesures. |
 | **Activité** | Pas, sport, calories actives, distance, comparés à la période d'avant ; régularité sur 16 semaines ; tableau semaine par semaine ; séances. |
-| **Données** | État de chaque source (dernière lecture, erreur expliquée, bouton pour réessayer) et réglages des sources. |
+| **Données** | État de chaque source (dernière lecture, erreur expliquée, bouton pour réessayer) et réglages des sources. Sur le site, compte connecté : choisir ou changer le mot de passe de l'application Android (elle n'a pas la connexion Google). |
 
 Le filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique aux onglets Poids et Activité. En haut de chaque onglet, une ligne dit où en est la synchro (« À jour · il y a 5 min », « Lecture en cours… », « Google Health : erreur de lecture »).
 
