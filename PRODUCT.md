@@ -13,7 +13,7 @@ Cinq onglets, en bas sur téléphone, en rangée sous l'en-tête sur grand écra
 | Onglet | Contenu |
 |---|---|
 | **Résumé** | Le poids d'abord (dernière pesée, tendance, écart sur 7 jours, rythme, reste à perdre), puis la semaine : un anneau de pas par jour, le total, et six tuiles comparées à la semaine d'avant. |
-| **Séance** | Le circuit du jour (lundi à samedi ; dimanche, vélo seul) : 5 exercices, 4 tours, un chrono qui s'arrête à 30 min, « Séance terminée ». Puis le vélo pour compléter (20, 30 ou 45 min) et le calcul du jour : déficit demandé par l'objectif, part du sport, reste à retirer de l'assiette. |
+| **Séance** | Le circuit du jour (lundi à samedi ; dimanche, vélo seul) : 5 exercices, chacun avec sa fiche (illustration, charge, consigne, lien « Tutoriel vidéo »), 4 tours. Deux façons de le faire : la **séance guidée** plein écran (un exercice à la fois, répétitions comptées à voix haute, repos enchaînés, pause, « Passer ») ou la liste avec les tours à cocher et un chrono qui signale les 30 min. Puis le vélo pour compléter (20, 30 ou 45 min) et le calcul du jour : déficit demandé par l'objectif, part du sport, reste à retirer de l'assiette. |
 | **Poids** | Courbe de tendance et pesées, poids visé et date estimée, composition corporelle (graisse, masse grasse, muscles, viscérale, eau, protéines, masse osseuse, IMC, métabolisme de base), puis l'évolution de chaque mesure : courbe, repères (début, fin, écart, plus bas, plus haut) et liste des mesures. |
 | **Activité** | Pas, sport, calories actives, distance, comparés à la période d'avant ; régularité sur 16 semaines ; tableau semaine par semaine ; séances. |
 | **Données** | État de chaque source (dernière lecture, erreur expliquée, bouton pour réessayer) et réglages des sources. |
@@ -26,6 +26,8 @@ Le filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique aux onglets Poids
 - **Limites** : aucun saut ; debout ou sur banc ; au sol, seulement les crunchs.
 - **Circuits** : `src/data/circuits.js`, six circuits qui alternent les muscles, environ 23 minutes chacun.
 - **Objectif** : 1, 1,5 ou 2 kg par semaine (2 par défaut, choix de l'utilisateur). Calculs dans `src/services/Plan.js` : 1 kg ≈ 7 700 kcal ; dépense comptée en plus du repos (circuit MET 8, vélo MET 6,8). Au-delà de 1 % du poids par semaine, l'écran rappelle que le rythme est rapide et se suit avec un médecin.
+- **Séance guidée** : `src/dashboard/GuidedSession.jsx`. Compteur géant lisible à 1–2 m, bips, voix du navigateur (réglage gardé), écran maintenu allumé. Le temps part des heures réelles : il reste juste après une mise en veille.
+- **Illustrations** : `public/illustrations/*.webp`, une par groupe de muscles (7 images de l'ancienne app, allégées).
 - Une séance terminée ou un vélo coché entre dans les statistiques (`FitStore.addOwnSession`), part vers le compte et, dans l'APK, vers Health Connect.
 
 ## D'où viennent les données

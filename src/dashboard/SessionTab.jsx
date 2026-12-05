@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Bike, Check, CircleAlert, Pause, Play, RotateCcw, Timer } from 'lucide-react';
-import { ROUND_REST, STATION_REST, WARMUP, circuitForDate } from '../data/circuits';
+import { Bike, Check, CircleAlert, CirclePlay, Pause, Play, RotateCcw, Timer, Volume2 } from 'lucide-react';
+import { ILLUSTRATIONS, ROUND_REST, STATION_REST, WARMUP, circuitForDate } from '../data/circuits';
+import { getAssetPath } from '../utils/paths';
+import GuidedSession from './GuidedSession';
 import {
   BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, DEFAULT_BIKE_MINUTES, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
   activityKcal, circuitMinutes, dayPlan,
@@ -16,6 +18,9 @@ const fmt = (value, decimals = 0) =>
 const clock = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 const kgLabel = (kg) => `${fmt(kg, kg % 1 ? 1 : 0)} kg`;
 
+/** Recherche YouTube d'une vidéo de démonstration (comme l'ancien bouton « Tutoriel »). */
+const tutorialUrl = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`exercice ${name} tutoriel`)}`;
+
 /** Avancement de la séance du jour, gardé sur l'appareil : tours faits, chrono, vélo choisi. */
 function loadProgress(day) {
   try {
@@ -26,8 +31,10 @@ function loadProgress(day) {
 }
 
 /**
- * Onglet « Séance » : le circuit du jour, ses tours à cocher, un chrono de
- * 30 minutes, le vélo en complément et le calcul du jour pour l'objectif.
+ * Onglet « Séance » : le circuit du jour avec la fiche de chaque exercice
+ * (illustration, charge, consigne, vidéo), la séance guidée ou les tours à
+ * cocher avec un chrono de 30 minutes, le vélo en complément et le calcul du
+ * jour pour l'objectif.
  * @param {Array} sessions - toutes les séances connues (pour voir ce qui est déjà fait aujourd'hui)
  * @param {number} weightKg - dernier poids connu
  * @param {() => void} onChange - appelé après un enregistrement, pour relire les données
@@ -38,6 +45,7 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
   const [progress, setProgress] = useState(() => loadProgress(today));
   const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
   const [, tick] = useState(0);
+  const [guided, setGuided] = useState(false);
 
   const save = (patch) => setProgress((current) => {
     const next = { ...current, ...patch };
@@ -78,8 +86,9 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
     onChange();
   };
 
-  const finishCircuit = () => {
-    const seconds = Math.max(60, elapsed || plannedMinutes * 60);
+  /** @param {number} [guidedSeconds] - durée réelle, quand la séance guidée vient de finir */
+  const finishCircuit = (guidedSeconds) => {
+    const seconds = Math.max(60, guidedSeconds || elapsed || plannedMinutes * 60);
     const minutes = Math.round(seconds / 60);
     const endMs = Date.now();
     save({ elapsed: seconds, startedAt: null, rounds: Math.max(progress.rounds, circuit.rounds) });
@@ -149,15 +158,37 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
             <ol className="se-list">
               {circuit.exercises.map((exercise) => (
                 <li key={exercise.name}>
-                  <div className="se-ex-head">
-                    <span className="se-ex-name">{exercise.name}</span>
-                    <span className="se-ex-count">{exercise.reps ? `${exercise.reps} rép.` : `${exercise.seconds} s`}</span>
+                  <img
+                    className="se-ex-illu"
+                    src={getAssetPath(`/illustrations/${exercise.illustration}.webp`)}
+                    alt={`Illustration : ${ILLUSTRATIONS[exercise.illustration]}`}
+                    width="96"
+                    height="96"
+                    loading="lazy"
+                  />
+                  <div className="se-ex-copy">
+                    <div className="se-ex-head">
+                      <span className="se-ex-name">{exercise.name}</span>
+                      <span className="se-ex-count">{exercise.reps ? `${exercise.reps} rép.` : `${exercise.seconds} s`}</span>
+                    </div>
+                    <span className="se-ex-load">{exercise.load}</span>
+                    <p className="se-ex-tip">{exercise.tip}</p>
+                    <a className="se-ex-video" href={tutorialUrl(exercise.name)} target="_blank" rel="noopener noreferrer">
+                      <CirclePlay size={16} aria-hidden="true" /> Tutoriel vidéo
+                      <span className="sr-only"> pour {exercise.name} (nouvel onglet)</span>
+                    </a>
                   </div>
-                  <span className="se-ex-load">{exercise.load}</span>
-                  <p className="se-ex-tip">{exercise.tip}</p>
                 </li>
               ))}
             </ol>
+
+            {/* Séance guidée : un exercice à la fois, répétitions comptées à voix haute */}
+            {!circuitDone && (
+              <button type="button" className="db-btn primary se-guided" onClick={() => setGuided(true)}>
+                <Volume2 size={18} aria-hidden="true" /> Lancer la séance guidée
+              </button>
+            )}
+            {!circuitDone && <p className="se-or">Ou suivez la liste à votre rythme, avec les tours et le chrono :</p>}
 
             {/* Tours : une pastille par tour, à toucher quand il est fait */}
             <div className="se-rounds" role="group" aria-label="Tours faits">
@@ -217,13 +248,22 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
                 <button type="button" className="db-link" onClick={() => undo(circuitId)}>Annuler</button>
               </p>
             ) : (
-              <button type="button" className="db-btn primary se-finish" onClick={finishCircuit}>
+              <button type="button" className="db-btn se-finish" onClick={() => finishCircuit()}>
                 <Check size={16} aria-hidden="true" /> Séance terminée
               </button>
             )}
           </>
         )}
       </section>
+
+      {guided && circuit && (
+        <GuidedSession
+          circuit={circuit}
+          onRound={(round) => save({ rounds: round })}
+          onFinish={(seconds) => { setGuided(false); finishCircuit(seconds); }}
+          onClose={() => setGuided(false)}
+        />
+      )}
 
       {/* ── Vélo pour compléter ─────────────────────────────────── */}
       <section className="db-card se-bike" aria-labelledby="se-bike-title">
