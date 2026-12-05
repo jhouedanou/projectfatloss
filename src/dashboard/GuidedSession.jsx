@@ -1,0 +1,266 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pause, Play, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
+import { ILLUSTRATIONS, ROUND_REST, STATION_REST, WARMUP, WARMUP_SECONDS } from '../data/circuits';
+import { getAssetPath } from '../utils/paths';
+
+const VOICE_KEY = 'fit_guided_voice';
+const NUMBERS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
+  'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
+
+const clock = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+
+/**
+ * Étapes de la séance, dans l'ordre : échauffement, puis pour chaque tour
+ * chaque exercice suivi de son repos (15 s entre deux exercices, 60 s entre
+ * deux tours ; pas de repos après le dernier exercice).
+ */
+export function buildSteps(circuit) {
+  const steps = [{ type: 'warmup', seconds: WARMUP_SECONDS }];
+  for (let round = 0; round < circuit.rounds; round += 1) {
+    circuit.exercises.forEach((exercise, index) => {
+      steps.push({ type: 'work', round, index, exercise, seconds: exercise.seconds });
+      const lastOfRound = index === circuit.exercises.length - 1;
+      const lastOfAll = lastOfRound && round === circuit.rounds - 1;
+      if (!lastOfAll) steps.push({ type: 'rest', round, seconds: lastOfRound ? ROUND_REST : STATION_REST, endsRound: lastOfRound });
+    });
+  }
+  return steps;
+}
+
+/** Bip court, sans fichier son. */
+function beep(context, high = false) {
+  if (!context) return;
+  try {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.value = high ? 1320 : 880;
+    gain.gain.setValueAtTime(0.18, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.18);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.2);
+  } catch { /* son indisponible */ }
+}
+
+/**
+ * Séance guidée, plein écran : un exercice à la fois, répétitions comptées à
+ * voix haute, repos qui s'enchaînent tout seuls. Lisible à 1–2 m, mains occupées.
+ * @param {Object} circuit - circuit du jour (data/circuits.js)
+ * @param {(seconds:number) => void} onFinish - séance finie : durée réelle en secondes
+ * @param {(round:number) => void} onRound - un tour vient d'être terminé (1, 2…)
+ * @param {() => void} onClose - quitter sans enregistrer
+ */
+export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
+  const steps = useMemo(() => buildSteps(circuit), [circuit]);
+  const [stepIndex, setStepIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [voice, setVoice] = useState(() => {
+    try { return localStorage.getItem(VOICE_KEY) !== 'off'; } catch { return true; }
+  });
+  const [now, setNow] = useState(() => Date.now());
+
+  // Temps : durée déjà passée dans l'étape + temps depuis la dernière reprise.
+  // Le calcul part des heures réelles : il reste juste après une mise en veille.
+  const timing = useRef({ stepElapsed: 0, resumedAt: Date.now(), total: 0 });
+  const audio = useRef(null);
+  const announced = useRef({ step: -1, rep: 0, second: null });
+  const finished = useRef(false);
+
+  const step = steps[stepIndex];
+  const stepSeconds = timing.current.stepElapsed + (paused ? 0 : (now - timing.current.resumedAt) / 1000);
+  const totalSeconds = Math.round(timing.current.total + stepSeconds);
+  const remaining = Math.max(0, Math.ceil(step.seconds - stepSeconds));
+  const reps = step.type === 'work' ? step.exercise.reps : null;
+  // Répétitions : une toutes les (durée ÷ nombre) secondes, la première tout de suite.
+  const rep = reps ? Math.min(reps, Math.floor(stepSeconds / (step.seconds / reps)) + 1) : null;
+  const next = steps.slice(stepIndex + 1).find((s) => s.type === 'work');
+
+  const say = (text) => {
+    if (!voice || !window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'fr-FR';
+      utterance.rate = 1.05;
+      window.speechSynthesis.speak(utterance);
+    } catch { /* voix indisponible */ }
+  };
+
+  const goTo = (index) => {
+    if (finished.current) return;
+    timing.current = { stepElapsed: 0, resumedAt: Date.now(), total: timing.current.total + Math.min(stepSeconds, step.seconds) };
+    if (step.type === 'work' && step.index === circuit.exercises.length - 1) onRound(step.round + 1);
+    if (index >= steps.length) {
+      finished.current = true;
+      say('Séance terminée. Bravo.');
+      onFinish(Math.max(60, Math.round(timing.current.total)));
+      return;
+    }
+    setStepIndex(index);
+    setNow(Date.now());
+  };
+
+  // Horloge : 5 fois par seconde, arrêtée en pause.
+  useEffect(() => {
+    if (paused) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(id);
+  }, [paused]);
+
+  // Fin d'étape : on passe à la suivante.
+  useEffect(() => {
+    if (!paused && stepSeconds >= step.seconds) goTo(stepIndex + 1);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Annonces : début d'étape, chaque répétition, trois bips avant la fin d'un repos.
+  useEffect(() => {
+    if (paused) return;
+    const memo = announced.current;
+    if (memo.step !== stepIndex) {
+      memo.step = stepIndex;
+      memo.rep = 0;
+      memo.second = null;
+      if (step.type === 'warmup') say('Échauffement, trois minutes.');
+      if (step.type === 'rest') say(step.endsRound ? `Tour ${step.round + 1} terminé. Une minute de repos.` : 'Repos.');
+      if (step.type === 'work') {
+        beep(audio.current, true);
+        say(`${step.exercise.name}. ${step.exercise.reps ? `${step.exercise.reps} répétitions` : `${step.exercise.seconds} secondes`}.`);
+      }
+    }
+    if (rep && rep !== memo.rep) {
+      memo.rep = rep;
+      // La première répétition est couverte par l'annonce du nom.
+      if (rep > 1) {
+        beep(audio.current);
+        say(NUMBERS[rep] || String(rep));
+      }
+    }
+    if (step.type !== 'work' || !reps) {
+      if (remaining <= 3 && remaining >= 1 && memo.second !== remaining) {
+        memo.second = remaining;
+        beep(audio.current);
+      }
+    }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Écran allumé pendant la séance, son prêt, voix coupée en sortant.
+  useEffect(() => {
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (Context) audio.current = new Context();
+    } catch { /* son indisponible */ }
+    let lock = null;
+    navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
+    return () => {
+      lock?.release?.().catch(() => {});
+      audio.current?.close?.().catch(() => {});
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
+  const togglePause = () => {
+    if (paused) {
+      timing.current.resumedAt = Date.now();
+      setNow(Date.now());
+    } else {
+      timing.current.stepElapsed = stepSeconds;
+      window.speechSynthesis?.cancel();
+    }
+    setPaused(!paused);
+  };
+
+  const toggleVoice = () => {
+    const on = !voice;
+    setVoice(on);
+    if (!on) window.speechSynthesis?.cancel();
+    try { localStorage.setItem(VOICE_KEY, on ? 'on' : 'off'); } catch { /* stockage indisponible */ }
+  };
+
+  const quit = () => {
+    if (window.confirm('Quitter la séance guidée ? La séance ne sera pas enregistrée.')) onClose();
+  };
+
+  // Échap quitte (avec confirmation), Espace met en pause.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') quit();
+      if (event.key === ' ' && event.target === document.body) { event.preventDefault(); togglePause(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shown = step.type === 'work' ? step.exercise : next?.exercise;
+  const progress = ((stepIndex + Math.min(1, stepSeconds / step.seconds)) / steps.length) * 100;
+
+  return (
+    <div className="gs" role="dialog" aria-modal="true" aria-label="Séance guidée">
+      <div className="gs-top">
+        <button type="button" className="db-icon-btn" onClick={quit} aria-label="Quitter la séance guidée"><X size={22} /></button>
+        <div className="gs-where">
+          <strong>
+            {step.type === 'warmup' ? 'Échauffement' : `Tour ${step.round + 1} / ${circuit.rounds}`}
+            {step.type === 'work' ? ` · exercice ${step.index + 1} / ${circuit.exercises.length}` : ''}
+          </strong>
+          <span>{clock(totalSeconds)} depuis le début</span>
+        </div>
+        <button type="button" className="db-icon-btn" onClick={toggleVoice} aria-label={voice ? 'Couper la voix' : 'Activer la voix'} aria-pressed={voice}>
+          {voice ? <Volume2 size={22} /> : <VolumeX size={22} />}
+        </button>
+      </div>
+      <div className="gs-progress" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
+
+      <div className="gs-body">
+        {step.type === 'work' ? (
+          <>
+            <p className="gs-kicker">Exercice</p>
+            <h2 className="gs-name">{step.exercise.name}</h2>
+            <p className="gs-load">{step.exercise.load}</p>
+            <div className="gs-count" role="timer" aria-live="off">
+              {reps ? (
+                <><span className="gs-big">{rep}</span><span className="gs-of">sur {reps}</span></>
+              ) : (
+                <><span className="gs-big">{remaining}</span><span className="gs-of">secondes</span></>
+              )}
+            </div>
+            <p className="gs-tip">{step.exercise.tip}</p>
+          </>
+        ) : (
+          <>
+            <p className="gs-kicker">{step.type === 'warmup' ? 'Échauffement' : step.endsRound ? 'Repos entre deux tours' : 'Repos'}</p>
+            <div className="gs-count" role="timer" aria-live="off">
+              <span className="gs-big">{step.type === 'warmup' ? clock(remaining) : remaining}</span>
+              {step.type !== 'warmup' && <span className="gs-of">secondes</span>}
+            </div>
+            {step.type === 'warmup' && <p className="gs-tip">{WARMUP.replace(/^Échauffement, 3 min : /, '')}</p>}
+            {next && (
+              <div className="gs-next">
+                <span>Ensuite</span>
+                <strong>{next.exercise.name}</strong>
+                <span>{next.exercise.reps ? `${next.exercise.reps} rép.` : `${next.exercise.seconds} s`} · {next.exercise.load}</span>
+              </div>
+            )}
+          </>
+        )}
+        {shown && (
+          <img
+            className="gs-illu"
+            src={getAssetPath(`/illustrations/${shown.illustration}.webp`)}
+            alt={`Illustration : ${ILLUSTRATIONS[shown.illustration]}`}
+            width="640"
+            height="640"
+          />
+        )}
+      </div>
+
+      <div className="gs-actions">
+        <button type="button" className="db-btn gs-main" onClick={togglePause}>
+          {paused ? <><Play size={20} aria-hidden="true" /> Reprendre</> : <><Pause size={20} aria-hidden="true" /> Pause</>}
+        </button>
+        <button type="button" className="db-btn" onClick={() => goTo(stepIndex + 1)}>
+          <SkipForward size={18} aria-hidden="true" /> Passer
+        </button>
+      </div>
+    </div>
+  );
+}

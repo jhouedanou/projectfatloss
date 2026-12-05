@@ -920,3 +920,67 @@
    la marque (acc-2) donne 5,6:1 avec le même texte blanc. */
 .db-btn.primary, .db-btn.small.primary { background: var(--acc-2); border-color: var(--acc-2); }
 .db-btn.primary:active { background: #a81f17; }
+
+/* ── Fiche d'un exercice : illustration, consigne, vidéo ─────────── */
+.se-list li { display: flex; gap: 12px; padding: 12px 0; }
+.se-list li::before { display: none; }
+.se-ex-illu { width: 72px; height: 72px; flex-shrink: 0; border-radius: var(--r); object-fit: cover; background: var(--illustration-surface); }
+.se-ex-copy { flex: 1; min-width: 0; }
+.se-ex-video {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: -8px;
+  color: var(--info);
+  font: 600 0.8125rem var(--font-text);
+  text-decoration: none;
+}
+.se-ex-video:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.se-guided { width: 100%; min-height: 52px; font-size: 1.0625rem; }
+.se-or { margin: 14px 0 8px; font-size: 0.8125rem; color: var(--label-2); }
+
+/* ── Séance guidée, plein écran, lisible à 1–2 m ─────────────────── */
+.gs {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  color: var(--label);
+  font-family: var(--font-text);
+}
+.gs *, .gs *::before, .gs *::after { box-sizing: border-box; }
+.gs-top { display: flex; align-items: center; gap: 8px; }
+.gs-where { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 0.875rem; }
+.gs-where span { font-size: 0.8125rem; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.gs-progress { height: 4px; margin: 8px 0 0; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.gs-progress span { display: block; height: 100%; background: var(--acc); }
+.gs-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  overflow: hidden;
+}
+.gs-kicker { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--label-2); }
+.gs-name { margin: 0; font: 700 1.75rem/1.15 var(--font-text); letter-spacing: -0.02em; }
+.gs-load { margin: 4px 0 0; padding: 4px 12px; border-radius: 100px; background: var(--surface-2); font-weight: 600; font-size: 1.0625rem; }
+.gs-count { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 6px 0; }
+.gs-big { font: 800 clamp(5rem, 28vw, 9rem)/1 var(--font-text); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.gs-of { font-size: 1.25rem; font-weight: 600; color: var(--label-2); }
+.gs-tip { margin: 0; max-width: 460px; font-size: 1.0625rem; color: var(--label-2); }
+.gs-next { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 12px 16px; border-radius: var(--r-lg); background: var(--surface); font-size: 0.875rem; color: var(--label-2); }
+.gs-next strong { font-size: 1.25rem; color: var(--label); }
+.gs-illu { flex: 0 1 auto; min-height: 0; width: auto; height: auto; max-height: 26vh; max-width: 60%; margin-top: 10px; border-radius: var(--r-lg); object-fit: contain; }
+.gs-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; padding-top: 12px; }
+.gs-actions .db-btn { min-height: 60px; font-size: 1.0625rem; }
+.gs-main { background: var(--acc-2); border-color: var(--acc-2); color: var(--on-acc); }
+@media (min-width: 900px) and (min-height: 600px) { .gs-illu { max-height: 32vh; } }
+@media (max-height: 560px) { .gs-illu { display: none; } }
