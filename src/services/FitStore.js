@@ -5,6 +5,7 @@
  *   fit_sessions : [{ id, kind, label, title, app, startMs, endMs, minutes, kcal, km, source }]
  *   fit_meta     : { lastSyncAt, source }
  *   fit_goal_kg  : poids visé
+ *   fit_weekly_goal_kg : kilos à perdre par semaine
  *
  * Elles viennent de Health Connect (APK) ou de Google Fit (site) : FitSync.js.
  *
@@ -19,6 +20,9 @@ const DAYS_KEY = 'fit_days';
 const SESSIONS_KEY = 'fit_sessions';
 const META_KEY = 'fit_meta';
 const GOAL_KEY = 'fit_goal_kg';
+const WEEKLY_GOAL_KEY = 'fit_weekly_goal_kg';
+// Séances retirées à la main : elles ne doivent pas revenir par le compte.
+const DELETED_KEY = 'fit_deleted_sessions';
 
 // Anciennes clés (lecture seule).
 const LEGACY_STEPS_KEY = 'daily_steps';
@@ -91,13 +95,31 @@ export const getStoredFitSessions = () => read(SESSIONS_KEY, []);
 /** Ajoute ou remplace des séances (par id). */
 export function mergeFitSessions(incoming) {
   const map = new Map(read(SESSIONS_KEY, []).map((s) => [String(s.id), s]));
+  const deleted = new Set(read(DELETED_KEY, []));
   for (const s of incoming || []) {
     if (!s || s.id == null || !(Number(s.endMs) > Number(s.startMs))) continue;
+    if (deleted.has(String(s.id))) continue;
     map.set(String(s.id), s);
   }
   const sessions = [...map.values()].sort((a, b) => b.startMs - a.startMs);
   write(SESSIONS_KEY, sessions);
   return sessions;
+}
+
+/**
+ * Ajoute une séance faite dans l'app (circuit, vélo coché). Si elle avait été
+ * retirée plus tôt, elle redevient valable.
+ */
+export function addOwnSession(session) {
+  write(DELETED_KEY, read(DELETED_KEY, []).filter((id) => id !== String(session.id)));
+  return mergeFitSessions([session]);
+}
+
+/** Retire une séance ; son identifiant est gardé pour qu'elle ne revienne pas par le compte. */
+export function removeFitSession(id) {
+  const key = String(id);
+  write(SESSIONS_KEY, read(SESSIONS_KEY, []).filter((s) => String(s.id) !== key));
+  write(DELETED_KEY, [...new Set([...read(DELETED_KEY, []), key])].slice(-200));
 }
 
 const isChecklistNote = (notes) => {
@@ -219,4 +241,14 @@ export function setGoalKg(kg) {
   } catch {
     return false;
   }
+}
+
+/** Kilos à perdre par semaine, ou null si rien n'est réglé. */
+export function getWeeklyGoalKg() {
+  const value = Number(read(WEEKLY_GOAL_KEY, null));
+  return value > 0 && value <= 3 ? value : null;
+}
+
+export function setWeeklyGoalKg(kg) {
+  return write(WEEKLY_GOAL_KEY, Number(kg));
 }

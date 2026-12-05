@@ -203,7 +203,7 @@ Illustration de l'exercice, nom, charge, consignes, puis la barre flottante (lis
 
 ## Tableau de bord (depuis décembre 2026)
 
-L'application n'a plus qu'un écran, découpé en quatre onglets (Résumé, Poids, Activité, Données). Règles propres à cet écran :
+L'application n'a plus qu'un écran, découpé en cinq onglets (Résumé, Séance, Poids, Activité, Données). Règles propres à cet écran :
 
 - **Barre d'onglets** : fond `bg-el`, 64 px, filet haut ; icône + libellé ; l'onglet courant en `acc`. À partir de 900 px, la barre devient une rangée sous l'en-tête et l'onglet courant prend un fond `surface-3`.
 - **Un seul grand chiffre par onglet** : le poids (52 px) sur Résumé, 40 px sur Poids. Les autres chiffres restent à la taille d'une tuile.
@@ -211,4 +211,5 @@ L'application n'a plus qu'un écran, découpé en quatre onglets (Résumé, Poid
 - **Couleurs de données** : violet `#9085e9` pour une mesure seule ; vélo bleu, musculation orange, marche vert d'eau, autre jaune. Vert `ok` et orange `warn` ne servent qu'au sens « bon / à surveiller », toujours avec une flèche ou une icône.
 - **Zones tactiles** : 44 px au moins, liens compris.
 - **Messages** : une erreur dit la cause, puis l'action ; jamais de texte technique brut. Icône + texte + bouton « Fermer ».
-
+- **Onglet Séance** : la charge de chaque exercice est une étiquette neutre (texte blanc sur `surface-2`), pas du texte rouge : le rouge d'action sur fond de carte ne donne que 4,4:1. Le rouge reste réservé aux boutons « Démarrer » et « Séance terminée ».
+- **Boutons d'action du tableau de bord** : fond `acc-2` (`#c9271d`) avec texte blanc (5,6:1). Le rouge `acc` avec texte blanc ne donne que 3,9:1 ; il reste pour l'onglet actif et les icônes.

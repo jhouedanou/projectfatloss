@@ -1,9 +1,10 @@
 import React from 'react';
-import { Activity, Database, House, Scale } from 'lucide-react';
+import { Activity, Database, Dumbbell, House, Scale } from 'lucide-react';
 
 /** Onglets de l'écran, dans l'ordre de la barre. L'identifiant est aussi l'ancre de l'adresse. */
 export const TABS = [
   { id: 'resume', label: 'Résumé', icon: House },
+  { id: 'seance', label: 'Séance', icon: Dumbbell },
   { id: 'poids', label: 'Poids', icon: Scale },
   { id: 'activite', label: 'Activité', icon: Activity },
   { id: 'donnees', label: 'Données', icon: Database },

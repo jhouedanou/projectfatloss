@@ -9,7 +9,8 @@ import {
   grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
   weightSlopePerWeek,
 } from '../services/FitMetrics';
-import { getAllSessions, getFitDays, getGoalKg, setGoalKg } from '../services/FitStore';
+import { getAllSessions, getFitDays, getGoalKg, getWeeklyGoalKg, setGoalKg } from '../services/FitStore';
+import { DEFAULT_WEEKLY_GOAL } from '../services/Plan';
 import { addWeightRecord, deleteWeightRecord, getWeightHistory } from '../services/WeightStorage';
 import { isHealthConnectApp } from '../services/HealthConnect';
 import {
@@ -19,6 +20,7 @@ import { ScaleImport } from './ScaleImport';
 import WeekSummary from './WeekSummary';
 import WeightSummary from './WeightSummary';
 import Sources from './Sources';
+import SessionTab from './SessionTab';
 import CompositionDetail, { COMPOSITION_METRICS } from './CompositionDetail';
 import TabBar, { TABS, tabFromHash } from './TabBar';
 import { SyncLine } from './SyncStatus';
@@ -121,6 +123,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
     sessions: getAllSessions(),
     sources: getSources(),
     goalKg: getGoalKg(),
+    weeklyGoalKg: getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL,
   }), [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = dayKey(new Date());
@@ -349,6 +352,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
                 slope={slope}
                 goalKg={data.goalKg}
                 goalDate={goalDate}
+                weeklyGoalKg={data.weeklyGoalKg}
                 onWeigh={() => setShowWeighIn(true)}
               />
               <WeekSummary days={data.days} sessions={data.sessions} points={points} today={today} />
@@ -376,6 +380,10 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
           )}
 
           <div className="db-grid">
+            {tab === 'seance' && (
+              <SessionTab sessions={data.sessions} weightKg={latestRecord?.weight || 147} onChange={refresh} />
+            )}
+
             {tab === 'poids' && (
             <>
             {/* ── Poids ─────────────────────────────────────────────── */}

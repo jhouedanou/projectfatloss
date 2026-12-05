@@ -8,7 +8,7 @@
  *   - weighIns          : une pesée par document (avec la composition) ;
  *   - fitDays           : un document par mois, totaux par jour ;
  *   - fitSessions       : un document par mois, séances importées ;
- *   - settings/goal     : poids visé ;
+ *   - settings/goal     : poids visé et kilos à perdre par semaine ;
  *   - settings/driveSync: lien du dossier Health Sync et clé API ;
  *   - workouts, cardio  : séances de l'ancienne application, lues seulement.
  * Chaque document garde son contenu en texte JSON (champ `json`) : Firestore
@@ -27,11 +27,13 @@ import { getCurrentUser } from './AuthService';
 import { getWeightEntries } from './WeightStorage';
 import {
   getGoalKg,
+  getWeeklyGoalKg,
   getStoredFitDays,
   getStoredFitSessions,
   mergeFitDays,
   mergeFitSessions,
   setGoalKg,
+  setWeeklyGoalKg,
 } from './FitStore';
 import { dayKey } from './FitMetrics';
 
@@ -149,7 +151,7 @@ export const syncData = async () => {
         .map(([month, days]) => [userDoc(uid, 'fitDays', month), toDoc(days, { month })]),
       ...Object.entries(sessionsByMonth(getStoredFitSessions()))
         .map(([month, sessions]) => [userDoc(uid, 'fitSessions', month), toDoc(sessions, { month, count: sessions.length })]),
-      ...(goalKg ? [[userDoc(uid, 'settings', 'goal'), toDoc({ goalKg })]] : []),
+      ...(goalKg || getWeeklyGoalKg() ? [[userDoc(uid, 'settings', 'goal'), toDoc({ goalKg, weeklyGoalKg: getWeeklyGoalKg() })]] : []),
       ...(getDriveSettings() ? [[userDoc(uid, 'settings', 'driveSync'), toDoc(getDriveSettings())]] : []),
     ];
 
@@ -194,7 +196,7 @@ export const deleteRemoteWeighIn = async (clientId) => {
 
 /** Envoie le poids visé. */
 export const pushGoal = async (goalKg) => {
-  await pushOne('pushGoal', 'settings', 'goal', toDoc({ goalKg: goalKg || null }));
+  await pushOne('pushGoal', 'settings', 'goal', toDoc({ goalKg: goalKg || null, weeklyGoalKg: getWeeklyGoalKg() }));
 };
 
 /** Envoie le lien du dossier Health Sync et la clé API : ils suivent sur chaque appareil. */
@@ -238,6 +240,8 @@ export const pullData = async () => {
     // Poids visé : celui de cet appareil prime, le compte complète.
     const remoteGoal = settings.find((d) => d.id === 'goal')?.record?.goalKg;
     if (!getGoalKg() && remoteGoal) setGoalKg(remoteGoal);
+    const remoteWeekly = settings.find((d) => d.id === 'goal')?.record?.weeklyGoalKg;
+    if (!getWeeklyGoalKg() && remoteWeekly) setWeeklyGoalKg(remoteWeekly);
 
     // Dossier Health Sync : ce qui est réglé ici prime, le compte complète.
     const remoteDrive = settings.find((d) => d.id === 'driveSync')?.record;

@@ -35,9 +35,10 @@ function Change({ value, label }) {
  * @param {number|null} slope - kg par semaine sur les 4 dernières semaines
  * @param {number|null} goalKg
  * @param {Date|null} goalDate - date estimée de l'objectif
+ * @param {number} weeklyGoalKg - kilos à perdre par semaine (onglet Séance)
  * @param {() => void} onWeigh - ouvre la saisie d'une pesée
  */
-export default function WeightSummary({ points, latestRecord, slope, goalKg, goalDate, onWeigh }) {
+export default function WeightSummary({ points, latestRecord, slope, goalKg, goalDate, weeklyGoalKg, onWeigh }) {
   const last = points[points.length - 1] || null;
 
   if (!last || !latestRecord) {
@@ -81,6 +82,13 @@ export default function WeightSummary({ points, latestRecord, slope, goalKg, goa
         <Change value={weekChange} label="en 7 jours" />
         <Change value={slope} label="par semaine, sur 4 semaines" />
       </div>
+
+      {weeklyGoalKg > 0 && (
+        <p className="ws-pace">
+          Objectif : <strong>−{fmt(weeklyGoalKg, weeklyGoalKg % 1 ? 1 : 0)} kg par semaine</strong>
+          {slope != null && <> · rythme actuel : <strong>{signedKg(slope)}</strong></>}.
+        </p>
+      )}
 
       {goalKg && (
         <p className="ws-goal">
