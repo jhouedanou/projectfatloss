@@ -1,0 +1,306 @@
+import React, { useEffect, useState } from 'react';
+import { Bike, Check, CircleAlert, Pause, Play, RotateCcw, Timer } from 'lucide-react';
+import { ROUND_REST, STATION_REST, WARMUP, circuitForDate } from '../data/circuits';
+import {
+  BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, DEFAULT_BIKE_MINUTES, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
+  activityKcal, circuitMinutes, dayPlan,
+} from '../services/Plan';
+import { dayKey } from '../services/FitMetrics';
+import { addOwnSession, getWeeklyGoalKg, removeFitSession, setWeeklyGoalKg } from '../services/FitStore';
+
+const PROGRESS_KEY = 'fit_session_progress';
+const MAX_SECONDS = 30 * 60;
+
+const fmt = (value, decimals = 0) =>
+  Number(value).toLocaleString('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+const clock = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+const kgLabel = (kg) => `${fmt(kg, kg % 1 ? 1 : 0)} kg`;
+
+/** Avancement de la séance du jour, gardé sur l'appareil : tours faits, chrono, vélo choisi. */
+function loadProgress(day) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+    if (saved.day === day) return saved;
+  } catch { /* stockage indisponible */ }
+  return { day, rounds: 0, elapsed: 0, startedAt: null, bikeMinutes: DEFAULT_BIKE_MINUTES };
+}
+
+/**
+ * Onglet « Séance » : le circuit du jour, ses tours à cocher, un chrono de
+ * 30 minutes, le vélo en complément et le calcul du jour pour l'objectif.
+ * @param {Array} sessions - toutes les séances connues (pour voir ce qui est déjà fait aujourd'hui)
+ * @param {number} weightKg - dernier poids connu
+ * @param {() => void} onChange - appelé après un enregistrement, pour relire les données
+ */
+export default function SessionTab({ sessions, weightKg, onChange }) {
+  const today = dayKey(new Date());
+  const circuit = circuitForDate(new Date());
+  const [progress, setProgress] = useState(() => loadProgress(today));
+  const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
+  const [, tick] = useState(0);
+
+  const save = (patch) => setProgress((current) => {
+    const next = { ...current, ...patch };
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(next)); } catch { /* stockage indisponible */ }
+    return next;
+  });
+
+  // Chrono : le temps écoulé se calcule depuis l'heure de départ, il reste
+  // juste même si l'app est mise en veille ou rechargée.
+  const running = progress.startedAt != null;
+  const elapsed = Math.round(progress.elapsed + (running ? (Date.now() - progress.startedAt) / 1000 : 0));
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  const circuitId = `app-circuit-${today}`;
+  const bikeId = `app-bike-${today}`;
+  const todaySessions = sessions.filter((s) => dayKey(new Date(s.startMs)) === today);
+  const circuitDone = todaySessions.some((s) => String(s.id) === circuitId);
+  const ownBike = todaySessions.find((s) => String(s.id) === bikeId);
+  // Vélo du jour venu d'ailleurs (Strava, Holofit, Health Connect…).
+  const otherBikeMinutes = todaySessions
+    .filter((s) => s.kind === 'bike' && String(s.id) !== bikeId)
+    .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+  const bikeDone = !!ownBike || otherBikeMinutes > 0;
+  const bikeMinutes = ownBike ? ownBike.minutes : otherBikeMinutes || progress.bikeMinutes;
+
+  const plannedMinutes = circuit ? circuitMinutes(circuit) : 0;
+  const doneMinutes = circuitDone ? todaySessions.find((s) => String(s.id) === circuitId).minutes : plannedMinutes;
+  const plan = dayPlan({ kgPerWeek: goalKg, weightKg, circuitMin: doneMinutes, bikeMin: bikeMinutes });
+
+  const record = (session) => {
+    addOwnSession(session);
+    import('../services/FitSync').then(({ sendSessionToHealth }) => sendSessionToHealth(session)).catch(() => {});
+    import('../services/SyncService').then(({ syncData }) => syncData()).catch(() => {});
+    onChange();
+  };
+
+  const finishCircuit = () => {
+    const seconds = Math.max(60, elapsed || plannedMinutes * 60);
+    const minutes = Math.round(seconds / 60);
+    const endMs = Date.now();
+    save({ elapsed: seconds, startedAt: null, rounds: Math.max(progress.rounds, circuit.rounds) });
+    record({
+      id: circuitId,
+      kind: 'strength',
+      label: 'Circuit',
+      title: `Circuit · ${circuit.name}`,
+      app: 'Project Fat Loss',
+      startMs: endMs - seconds * 1000,
+      endMs,
+      minutes,
+      kcal: activityKcal(CIRCUIT_MET, minutes, weightKg),
+      km: null,
+      source: 'app',
+    });
+  };
+
+  const undo = (id) => {
+    removeFitSession(id);
+    import('../services/SyncService').then(({ syncData }) => syncData()).catch(() => {});
+    onChange();
+  };
+
+  const toggleBike = () => {
+    if (ownBike) return undo(bikeId);
+    const endMs = Date.now();
+    return record({
+      id: bikeId,
+      kind: 'bike',
+      label: 'Vélo',
+      title: 'Vélo',
+      app: 'Project Fat Loss',
+      startMs: endMs - progress.bikeMinutes * 60000,
+      endMs,
+      minutes: progress.bikeMinutes,
+      kcal: activityKcal(BIKE_MET, progress.bikeMinutes, weightKg),
+      km: null,
+      source: 'app',
+    });
+  };
+
+  const chooseGoal = (kg) => {
+    setGoalKg(kg);
+    setWeeklyGoalKg(kg);
+    import('../services/SyncService').then(({ syncData }) => syncData()).catch(() => {});
+    onChange();
+  };
+
+
+  return (
+    <>
+      {/* ── Circuit du jour ─────────────────────────────────────── */}
+      <section className="db-card db-wide se" aria-labelledby="se-title">
+        <div className="db-card-head">
+          <h3 id="se-title">{circuit ? `Circuit du jour : ${circuit.name}` : 'Dimanche : pas de circuit'}</h3>
+          {circuit && <span className="db-card-note">{circuit.rounds} tours · {plannedMinutes} min</span>}
+        </div>
+
+        {!circuit ? (
+          <p className="se-rest">Jour de repos pour les muscles. Seul le vélo est au programme, plus bas.</p>
+        ) : (
+          <>
+            <p className="se-focus">{circuit.focus}. {STATION_REST} s entre deux exercices, {ROUND_REST} s entre deux tours.</p>
+            <p className="se-warmup">{WARMUP}</p>
+
+            <ol className="se-list">
+              {circuit.exercises.map((exercise) => (
+                <li key={exercise.name}>
+                  <div className="se-ex-head">
+                    <span className="se-ex-name">{exercise.name}</span>
+                    <span className="se-ex-count">{exercise.reps ? `${exercise.reps} rép.` : `${exercise.seconds} s`}</span>
+                  </div>
+                  <span className="se-ex-load">{exercise.load}</span>
+                  <p className="se-ex-tip">{exercise.tip}</p>
+                </li>
+              ))}
+            </ol>
+
+            {/* Tours : une pastille par tour, à toucher quand il est fait */}
+            <div className="se-rounds" role="group" aria-label="Tours faits">
+              {Array.from({ length: circuit.rounds }, (_, i) => {
+                const done = i < progress.rounds;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`se-round${done ? ' done' : ''}`}
+                    aria-pressed={done}
+                    onClick={() => save({ rounds: done && i === progress.rounds - 1 ? i : i + 1 })}
+                  >
+                    {done ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : null}
+                    Tour {i + 1}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Chrono */}
+            <div className={`se-timer${elapsed >= MAX_SECONDS ? ' over' : ''}`}>
+              <Timer size={20} aria-hidden="true" />
+              <span className="se-clock" role="timer" aria-label={`Chrono : ${Math.floor(elapsed / 60)} minutes ${elapsed % 60} secondes`}>
+                {clock(elapsed)}
+              </span>
+              <span className="se-clock-max">/ 30:00</span>
+              <div className="se-timer-actions">
+                {running ? (
+                  <button type="button" className="db-btn small" onClick={() => save({ elapsed, startedAt: null })}>
+                    <Pause size={15} aria-hidden="true" /> Pause
+                  </button>
+                ) : (
+                  <button type="button" className="db-btn small primary" onClick={() => save({ startedAt: Date.now() })} disabled={circuitDone}>
+                    <Play size={15} aria-hidden="true" /> {elapsed ? 'Reprendre' : 'Démarrer'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="db-icon-btn"
+                  aria-label="Remettre le chrono à zéro"
+                  disabled={circuitDone || (!elapsed && !running)}
+                  onClick={() => save({ elapsed: 0, startedAt: null, rounds: 0 })}
+                >
+                  <RotateCcw size={18} />
+                </button>
+              </div>
+            </div>
+            {elapsed >= MAX_SECONDS && !circuitDone && (
+              <p className="se-note warn"><CircleAlert size={15} aria-hidden="true" /> 30 minutes atteintes : terminez le tour en cours et arrêtez-vous.</p>
+            )}
+
+            {circuitDone ? (
+              <p className="se-done">
+                <Check size={18} strokeWidth={3} aria-hidden="true" />
+                <span>Séance enregistrée : {doneMinutes} min, environ {fmt(plan.circuitKcal)} kcal.</span>
+                <button type="button" className="db-link" onClick={() => undo(circuitId)}>Annuler</button>
+              </p>
+            ) : (
+              <button type="button" className="db-btn primary se-finish" onClick={finishCircuit}>
+                <Check size={16} aria-hidden="true" /> Séance terminée
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* ── Vélo pour compléter ─────────────────────────────────── */}
+      <section className="db-card se-bike" aria-labelledby="se-bike-title">
+        <div className="db-card-head">
+          <h3 id="se-bike-title"><Bike size={17} aria-hidden="true" /> Vélo pour compléter</h3>
+        </div>
+        {otherBikeMinutes > 0 ? (
+          <p className="se-done"><Check size={18} strokeWidth={3} aria-hidden="true" /><span>{otherBikeMinutes} min de vélo déjà enregistrées aujourd'hui.</span></p>
+        ) : (
+          <>
+            <div className="db-metrics se-choices" role="radiogroup" aria-label="Minutes de vélo">
+              {BIKE_CHOICES.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  role="radio"
+                  aria-checked={minutes === bikeMinutes}
+                  className={`db-metric${minutes === bikeMinutes ? ' active' : ''}`}
+                  disabled={!!ownBike}
+                  onClick={() => save({ bikeMinutes: minutes })}
+                >
+                  {minutes} min
+                </button>
+              ))}
+            </div>
+            <button type="button" className={`se-check${bikeDone ? ' done' : ''}`} role="checkbox" aria-checked={bikeDone} onClick={toggleBike}>
+              <span className="se-box">{bikeDone && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
+              <span>
+                {bikeDone ? `Vélo fait : ${bikeMinutes} min` : `J'ai fait ${bikeMinutes} min de vélo`}
+                <small> · environ {fmt(plan.bikeKcal)} kcal</small>
+              </span>
+            </button>
+          </>
+        )}
+      </section>
+
+      {/* ── Le calcul du jour ───────────────────────────────────── */}
+      <section className="db-card se-plan" aria-labelledby="se-plan-title">
+        <div className="db-card-head">
+          <h3 id="se-plan-title">Objectif par semaine</h3>
+        </div>
+        <div className="db-metrics se-choices" role="radiogroup" aria-label="Kilos à perdre par semaine">
+          {WEEKLY_GOALS.map((kg) => (
+            <button
+              key={kg}
+              type="button"
+              role="radio"
+              aria-checked={kg === goalKg}
+              className={`db-metric${kg === goalKg ? ' active' : ''}`}
+              onClick={() => chooseGoal(kg)}
+            >
+              −{kgLabel(kg)}
+            </button>
+          ))}
+        </div>
+
+        <table className="se-math">
+          <caption className="sr-only">Calcul du jour pour {kgLabel(goalKg)} par semaine</caption>
+          <tbody>
+            <tr><th scope="row">Déficit à tenir chaque jour</th><td>{fmt(plan.deficit)} kcal</td></tr>
+            <tr><th scope="row">Circuit ({doneMinutes} min)</th><td>− {fmt(plan.circuitKcal)} kcal</td></tr>
+            <tr><th scope="row">Vélo ({bikeMinutes} min)</th><td>− {fmt(plan.bikeKcal)} kcal</td></tr>
+            <tr className="se-math-total"><th scope="row">Reste à retirer de l'assiette</th><td>{fmt(plan.foodKcal)} kcal</td></tr>
+          </tbody>
+        </table>
+        <p className="db-caption">
+          Estimations pour {fmt(weightKg, 1)} kg : 1 kg de graisse vaut environ 7 700 kcal ; la dépense du sport est comptée en plus du repos.
+        </p>
+        {plan.fast && (
+          <p className="se-note warn">
+            <CircleAlert size={15} aria-hidden="true" />
+            <span>
+              {kgLabel(goalKg)} par semaine dépasse 1 % de votre poids : c'est un rythme rapide, à suivre avec un médecin.
+            </span>
+          </p>
+        )}
+      </section>
+    </>
+  );
+}

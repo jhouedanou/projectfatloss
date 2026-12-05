@@ -316,3 +316,28 @@ export async function sendWeightToHealth(record) {
     console.warn('[fit] pesée non envoyée à Health Connect :', error?.message);
   }
 }
+
+/**
+ * APK : écrit dans Health Connect une séance faite dans l'app (circuit ou
+ * vélo), si l'accès est déjà donné. Ne demande jamais d'autorisation. L'import
+ * ignore ensuite les séances écrites par l'app : pas de doublon.
+ * @param {{ id, kind, title, startMs, endMs, kcal }} session
+ */
+export async function sendSessionToHealth(session) {
+  if (!isHealthConnectApp() || !session) return;
+  try {
+    if (!await ensureHealthAccess(['WRITE_EXERCISE', 'WRITE_ACTIVE_CALORIES_BURNED'], { prompt: false })) return;
+    await HealthConnect.writeExercise({
+      clientId: String(session.id),
+      type: session.kind === 'bike' ? 'bike' : 'hiit',
+      title: session.title,
+      startMs: session.startMs,
+      endMs: session.endMs,
+      calories: Number(session.kcal) || 0,
+      distanceMeters: 0,
+    });
+  } catch (error) {
+    console.warn('[fit] séance non envoyée à Health Connect :', error?.message);
+  }
+}
+

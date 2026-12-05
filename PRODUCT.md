@@ -6,18 +6,27 @@ Une seule personne : environ 147 kg pour 1,78 m, qui veut perdre du poids sur la
 
 ## Ce que fait l'app
 
-Un **tableau de bord** pour suivre le poids et l'activité. L'app ne guide plus de séance, ne propose plus de programme et ne note plus les repas.
+Un **tableau de bord** pour suivre le poids et l'activité, avec la **séance du jour** : un circuit façon armée de 30 minutes au plus. L'app ne note pas les repas.
 
-Quatre onglets, en bas sur téléphone, en rangée sous l'en-tête sur grand écran. L'onglet est dans l'adresse (`#poids`…) : le bouton Retour revient à l'onglet d'avant.
+Cinq onglets, en bas sur téléphone, en rangée sous l'en-tête sur grand écran. L'onglet est dans l'adresse (`#poids`…) : le bouton Retour revient à l'onglet d'avant.
 
 | Onglet | Contenu |
 |---|---|
 | **Résumé** | Le poids d'abord (dernière pesée, tendance, écart sur 7 jours, rythme, reste à perdre), puis la semaine : un anneau de pas par jour, le total, et six tuiles comparées à la semaine d'avant. |
+| **Séance** | Le circuit du jour (lundi à samedi ; dimanche, vélo seul) : 5 exercices, 4 tours, un chrono qui s'arrête à 30 min, « Séance terminée ». Puis le vélo pour compléter (20, 30 ou 45 min) et le calcul du jour : déficit demandé par l'objectif, part du sport, reste à retirer de l'assiette. |
 | **Poids** | Courbe de tendance et pesées, poids visé et date estimée, composition corporelle (graisse, masse grasse, muscles, viscérale, eau, protéines, masse osseuse, IMC, métabolisme de base), puis l'évolution de chaque mesure : courbe, repères (début, fin, écart, plus bas, plus haut) et liste des mesures. |
 | **Activité** | Pas, sport, calories actives, distance, comparés à la période d'avant ; régularité sur 16 semaines ; tableau semaine par semaine ; séances. |
 | **Données** | État de chaque source (dernière lecture, erreur expliquée, bouton pour réessayer) et réglages des sources. |
 
 Le filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique aux onglets Poids et Activité. En haut de chaque onglet, une ligne dit où en est la synchro (« À jour · il y a 5 min », « Lecture en cours… », « Google Health : erreur de lecture »).
+
+## Séance et objectif
+
+- **Matériel** : barre 30 kg, haltères 5, 10 et 15 kg, un banc ou une marche.
+- **Limites** : aucun saut ; debout ou sur banc ; au sol, seulement les crunchs.
+- **Circuits** : `src/data/circuits.js`, six circuits qui alternent les muscles, environ 23 minutes chacun.
+- **Objectif** : 1, 1,5 ou 2 kg par semaine (2 par défaut, choix de l'utilisateur). Calculs dans `src/services/Plan.js` : 1 kg ≈ 7 700 kcal ; dépense comptée en plus du repos (circuit MET 8, vélo MET 6,8). Au-delà de 1 % du poids par semaine, l'écran rappelle que le rythme est rapide et se suit avec un médecin.
+- Une séance terminée ou un vélo coché entre dans les statistiques (`FitStore.addOwnSession`), part vers le compte et, dans l'APK, vers Health Connect.
 
 ## D'où viennent les données
 
