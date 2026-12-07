@@ -10,10 +10,12 @@
  *     effort soutenu : 8 ; vélo d'appartement, effort modéré : 6,8.
  */
 
-import { ROUND_REST, STATION_REST, WARMUP_SECONDS } from '../data/circuits';
+import { STATION_REST, WARMUP_SECONDS, roundRest } from '../data/circuits';
 
 export const KCAL_PER_KG = 7700;
 export const CIRCUIT_MET = 8;
+/** Circuit du jour de fatigue (haltères de 5 kg) : effort plus doux. */
+export const LIGHT_CIRCUIT_MET = 5;
 export const BIKE_MET = 6.8;
 
 /** Objectifs proposés, en kg par semaine. */
@@ -34,13 +36,13 @@ export const activityKcal = (met, minutes, weightKg) =>
   Math.round(((met - 1) * 3.5 * weightKg) / 200 * minutes);
 
 /** Durée prévue d'un circuit, échauffement et repos compris, en secondes. */
-export function circuitSeconds(circuit) {
+export function circuitSeconds(circuit, stationRest = STATION_REST) {
   const stations = circuit.exercises.reduce((sum, exercise) => sum + exercise.seconds, 0);
-  const round = stations + STATION_REST * (circuit.exercises.length - 1);
-  return WARMUP_SECONDS + circuit.rounds * round + ROUND_REST * (circuit.rounds - 1);
+  const round = stations + stationRest * (circuit.exercises.length - 1);
+  return WARMUP_SECONDS + circuit.rounds * round + roundRest(stationRest) * (circuit.rounds - 1);
 }
 
-export const circuitMinutes = (circuit) => Math.round(circuitSeconds(circuit) / 60);
+export const circuitMinutes = (circuit, stationRest) => Math.round(circuitSeconds(circuit, stationRest) / 60);
 
 /**
  * Bilan du jour pour un objectif.
@@ -52,9 +54,9 @@ export const circuitMinutes = (circuit) => Math.round(circuitSeconds(circuit) / 
  * @returns {{ deficit, circuitKcal, bikeKcal, sportKcal, foodKcal, fast }}
  *   foodKcal : ce qu'il reste à retirer de l'assiette ; fast : rythme au-dessus de 1 % du poids par semaine
  */
-export function dayPlan({ kgPerWeek, weightKg, circuitMin, bikeMin }) {
+export function dayPlan({ kgPerWeek, weightKg, circuitMin, bikeMin, circuitMet = CIRCUIT_MET }) {
   const deficit = dailyDeficit(kgPerWeek);
-  const circuitKcal = activityKcal(CIRCUIT_MET, circuitMin, weightKg);
+  const circuitKcal = activityKcal(circuitMet, circuitMin, weightKg);
   const bikeKcal = activityKcal(BIKE_MET, bikeMin, weightKg);
   const sportKcal = circuitKcal + bikeKcal;
   return {

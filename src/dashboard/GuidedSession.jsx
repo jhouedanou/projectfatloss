@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
-import { ILLUSTRATIONS, ROUND_REST, STATION_REST, WARMUP, WARMUP_SECONDS } from '../data/circuits';
+import { ILLUSTRATIONS, STATION_REST, WARMUP, WARMUP_SECONDS, roundRest } from '../data/circuits';
+
+/** Secondes ajoutées par le bouton « + 10 s » pendant une pause. */
+const EXTRA_REST = 10;
 import { getAssetPath } from '../utils/paths';
 
 const VOICE_KEY = 'fit_guided_voice';
@@ -11,17 +14,17 @@ const clock = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}
 
 /**
  * Étapes de la séance, dans l'ordre : échauffement, puis pour chaque tour
- * chaque exercice suivi de son repos (15 s entre deux exercices, 60 s entre
- * deux tours ; pas de repos après le dernier exercice).
+ * chaque exercice suivi de sa pause (`stationRest` secondes entre deux
+ * exercices, plus longue entre deux tours ; aucune après le dernier exercice).
  */
-export function buildSteps(circuit) {
+export function buildSteps(circuit, stationRest = STATION_REST) {
   const steps = [{ type: 'warmup', seconds: WARMUP_SECONDS }];
   for (let round = 0; round < circuit.rounds; round += 1) {
     circuit.exercises.forEach((exercise, index) => {
       steps.push({ type: 'work', round, index, exercise, seconds: exercise.seconds });
       const lastOfRound = index === circuit.exercises.length - 1;
       const lastOfAll = lastOfRound && round === circuit.rounds - 1;
-      if (!lastOfAll) steps.push({ type: 'rest', round, seconds: lastOfRound ? ROUND_REST : STATION_REST, endsRound: lastOfRound });
+      if (!lastOfAll) steps.push({ type: 'rest', round, seconds: lastOfRound ? roundRest(stationRest) : stationRest, endsRound: lastOfRound });
     });
   }
   return steps;
@@ -46,12 +49,15 @@ function beep(context, high = false) {
  * Séance guidée, plein écran : un exercice à la fois, répétitions comptées à
  * voix haute, repos qui s'enchaînent tout seuls. Lisible à 1–2 m, mains occupées.
  * @param {Object} circuit - circuit du jour (data/circuits.js)
+ * @param {number} [stationRest] - pause entre deux exercices, en secondes
  * @param {(seconds:number) => void} onFinish - séance finie : durée réelle en secondes
  * @param {(round:number) => void} onRound - un tour vient d'être terminé (1, 2…)
  * @param {() => void} onClose - quitter sans enregistrer
  */
-export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
-  const steps = useMemo(() => buildSteps(circuit), [circuit]);
+export default function GuidedSession({ circuit, stationRest = STATION_REST, onFinish, onRound, onClose }) {
+  const steps = useMemo(() => buildSteps(circuit, stationRest), [circuit, stationRest]);
+  // Secondes ajoutées à la pause en cours avec « + 10 s ».
+  const [extra, setExtra] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [voice, setVoice] = useState(() => {
@@ -66,7 +72,8 @@ export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
   const announced = useRef({ step: -1, rep: 0, second: null });
   const finished = useRef(false);
 
-  const step = steps[stepIndex];
+  const baseStep = steps[stepIndex];
+  const step = extra ? { ...baseStep, seconds: baseStep.seconds + extra } : baseStep;
   const stepSeconds = timing.current.stepElapsed + (paused ? 0 : (now - timing.current.resumedAt) / 1000);
   const totalSeconds = Math.round(timing.current.total + stepSeconds);
   const remaining = Math.max(0, Math.ceil(step.seconds - stepSeconds));
@@ -96,6 +103,7 @@ export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
       onFinish(Math.max(60, Math.round(timing.current.total)));
       return;
     }
+    setExtra(0);
     setStepIndex(index);
     setNow(Date.now());
   };
@@ -121,7 +129,7 @@ export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
       memo.rep = 0;
       memo.second = null;
       if (step.type === 'warmup') say('Échauffement, trois minutes.');
-      if (step.type === 'rest') say(step.endsRound ? `Tour ${step.round + 1} terminé. Une minute de repos.` : 'Repos.');
+      if (step.type === 'rest') say(step.endsRound ? `Tour ${step.round + 1} terminé. ${step.seconds} secondes de pause.` : 'Pause.');
       if (step.type === 'work') {
         beep(audio.current, true);
         say(`${step.exercise.name}. ${step.exercise.reps ? `${step.exercise.reps} répétitions` : `${step.exercise.seconds} secondes`}.`);
@@ -227,7 +235,7 @@ export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
           </>
         ) : (
           <>
-            <p className="gs-kicker">{step.type === 'warmup' ? 'Échauffement' : step.endsRound ? 'Repos entre deux tours' : 'Repos'}</p>
+            <p className="gs-kicker">{step.type === 'warmup' ? 'Échauffement' : step.endsRound ? 'Pause entre deux tours' : 'Pause'}</p>
             <div className="gs-count" role="timer" aria-live="off">
               <span className="gs-big">{step.type === 'warmup' ? clock(remaining) : remaining}</span>
               {step.type !== 'warmup' && <span className="gs-of">secondes</span>}
@@ -257,6 +265,11 @@ export default function GuidedSession({ circuit, onFinish, onRound, onClose }) {
         <button type="button" className="db-btn gs-main" onClick={togglePause}>
           {paused ? <><Play size={20} aria-hidden="true" /> Reprendre</> : <><Pause size={20} aria-hidden="true" /> Pause</>}
         </button>
+        {step.type === 'rest' && (
+          <button type="button" className="db-btn" onClick={() => setExtra(extra + EXTRA_REST)} aria-label={`Ajouter ${EXTRA_REST} secondes de pause`}>
+            + {EXTRA_REST} s
+          </button>
+        )}
         <button type="button" className="db-btn" onClick={() => goTo(stepIndex + 1)}>
           <SkipForward size={18} aria-hidden="true" /> Passer
         </button>
