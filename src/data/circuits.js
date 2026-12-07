@@ -1,8 +1,9 @@
 /**
  * Circuits façon armée : des tours enchaînés avec peu de repos.
  *
- * Matériel : barre 30 kg, haltères 5, 10 et 15 kg, un banc ou une marche stable.
- * Limites : aucun saut ; debout ou sur banc ; au sol, seulement les crunchs.
+ * Matériel : barre 30 kg, haltères 5, 10 et 15 kg, un banc.
+ * Limites : aucun saut ; chaque exercice a une charge ; le banc sert seulement
+ * allongé (il n'est pas très stable) ; au sol, seulement les crunchs.
  * Chaque exercice a sa fiche : illustration, charge, consigne, vidéo.
  *
  * Un circuit par jour, du lundi au samedi, en alternant les muscles. Le
@@ -46,8 +47,8 @@ export const CIRCUITS = [
       reps('legs', 'Squat à la barre', BAR, 'Barre sur les trapèzes, descendez les cuisses à l\'horizontale, dos droit.'),
       reps('back', 'Soulevé de terre roumain', BAR, 'Hanches en arrière, la barre glisse le long des cuisses, dos plat.'),
       reps('legs', 'Fentes arrière', 'Haltères 2 × 10 kg', 'Un pas en arrière, genou vers le sol, remontez. 6 par jambe.'),
-      reps('legs', 'Montées sur banc', 'Haltères 2 × 5 kg', 'Montez complètement, descendez sans vous laisser tomber. 6 par jambe.'),
-      timed('cardio', 'Montées de genoux en marchant', 'Sans charge', 'Genou à hauteur de hanche, bras qui balancent, sans sauter.'),
+      reps('legs', 'Montées sur pointes', 'Haltères 2 × 15 kg', 'Debout, haltères le long du corps, montez sur la pointe des pieds, redescendez lentement.'),
+      timed('cardio', 'Montées de genoux en marchant', 'Haltères 2 × 5 kg', 'Genou à hauteur de hanche, haltères le long du corps, sans sauter.'),
     ],
   },
   {
@@ -80,7 +81,7 @@ export const CIRCUITS = [
     rounds: 4,
     exercises: [
       reps('back', 'Rowing à la barre', BAR, 'Buste penché à 45°, dos plat, tirez vers le bas du ventre.'),
-      reps('back', 'Rowing à un bras', 'Haltère 15 kg', 'Une main et un genou sur le banc, tirez le coude vers la hanche. 6 par bras.'),
+      reps('back', 'Rowing à un bras debout', 'Haltère 15 kg', 'Un pied devant, buste penché, main libre sur la cuisse, tirez le coude vers la hanche. 6 par bras.'),
       reps('shoulders', 'Haussements d\'épaules', BAR, 'Barre devant les cuisses, montez les épaules vers les oreilles, bras tendus.'),
       reps('arms', 'Curl des biceps', 'Haltères 2 × 10 kg', 'Coudes collés au corps, montez sans balancer le buste.'),
       reps('shoulders', 'Oiseau buste penché', 'Haltères 2 × 5 kg', 'Buste penché, ouvrez les bras sur les côtés en serrant les omoplates.'),
@@ -94,7 +95,7 @@ export const CIRCUITS = [
       reps('legs', 'Squat gobelet', 'Haltère 15 kg', 'Haltère contre la poitrine, descendez buste droit, coudes entre les genoux.'),
       reps('back', 'Good morning', BAR, 'Barre sur les trapèzes, penchez le buste hanches en arrière, genoux à peine fléchis.', 10),
       reps('legs', 'Fentes latérales', 'Haltère 10 kg', 'Un grand pas sur le côté, poussez les hanches en arrière. 6 par côté.'),
-      reps('abs', 'Crunchs', 'Sans charge', 'Sur le tapis, décollez les épaules, bas du dos au sol.', 15),
+      reps('abs', 'Crunchs lestés', 'Haltère 5 kg', 'Sur le tapis, haltère contre la poitrine, décollez les épaules, bas du dos au sol.', 15),
       timed('cardio', 'Marche du fermier', 'Haltères 2 × 15 kg', 'Marchez droit, ventre serré, sans vous pencher.'),
     ],
   },

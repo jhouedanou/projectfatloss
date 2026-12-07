@@ -22,8 +22,8 @@ Le filtre de période (7 j, 30 j, 90 j, 1 an, tout) s'applique aux onglets Poids
 
 ## Séance et objectif
 
-- **Matériel** : barre 30 kg, haltères 5, 10 et 15 kg, un banc ou une marche.
-- **Limites** : aucun saut ; debout ou sur banc ; au sol, seulement les crunchs.
+- **Matériel** : barre 30 kg, haltères 5, 10 et 15 kg, un banc.
+- **Limites** : aucun saut ; chaque exercice a une charge ; le banc, peu stable, sert seulement allongé (développé couché) ; au sol, seulement les crunchs.
 - **Circuits** : `src/data/circuits.js`, six circuits qui alternent les muscles, environ 23 minutes chacun.
 - **Objectif** : 1, 1,5 ou 2 kg par semaine (2 par défaut, choix de l'utilisateur). Calculs dans `src/services/Plan.js` : 1 kg ≈ 7 700 kcal ; dépense comptée en plus du repos (circuit MET 8, vélo MET 6,8). Au-delà de 1 % du poids par semaine, l'écran rappelle que le rythme est rapide et se suit avec un médecin.
 - **Séance guidée** : `src/dashboard/GuidedSession.jsx`. Compteur géant lisible à 1–2 m, bips, voix du navigateur (réglage gardé), écran maintenu allumé. Le temps part des heures réelles : il reste juste après une mise en veille.
