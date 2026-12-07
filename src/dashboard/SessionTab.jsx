@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Bike, Check, CircleAlert, CirclePlay, Pause, Play, RotateCcw, Timer, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bike, Check, CircleAlert, CirclePlay, Gauge, Pause, Play, RotateCcw, Timer, Volume2 } from 'lucide-react';
+import { INTENSITY_LEVELS, INTENSITY_MODES, getIntensityMode, resolveIntensity, roundsFor, setIntensityMode } from '../services/Intensity';
 import {
-  ALL_CIRCUITS, ILLUSTRATIONS, LIGHT_KG, REST_CHOICES, STATION_REST, WARMUP,
+  ALL_CIRCUITS, ILLUSTRATIONS, LIGHT_KG, REST_CHOICES, WARMUP,
   circuitForDate, findCircuit, lightCircuit, roundRest,
 } from '../data/circuits';
 import { getAssetPath } from '../utils/paths';
 import GuidedSession from './GuidedSession';
 import {
-  BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, DEFAULT_BIKE_MINUTES, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
-  activityKcal, circuitMinutes, dayPlan,
+  BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
+  activityKcal, circuitMinutes, circuitSeconds, dayPlan,
 } from '../services/Plan';
 import { dayKey } from '../services/FitMetrics';
 import { addOwnSession, getWeeklyGoalKg, removeFitSession, setWeeklyGoalKg } from '../services/FitStore';
@@ -22,7 +23,7 @@ function loadRest() {
     const saved = Number(localStorage.getItem(REST_KEY));
     if (REST_CHOICES.includes(saved)) return saved;
   } catch { /* stockage indisponible */ }
-  return STATION_REST;
+  return null;
 }
 const MAX_SECONDS = 30 * 60;
 
@@ -40,7 +41,7 @@ function loadProgress(day) {
     const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
     if (saved.day === day) return saved;
   } catch { /* stockage indisponible */ }
-  return { day, rounds: 0, elapsed: 0, startedAt: null, bikeMinutes: DEFAULT_BIKE_MINUTES };
+  return { day, rounds: 0, elapsed: 0, startedAt: null, bikeMinutes: null };
 }
 
 /**
@@ -50,22 +51,40 @@ function loadProgress(day) {
  * jour pour l'objectif.
  * @param {Array} sessions - toutes les séances connues (pour voir ce qui est déjà fait aujourd'hui)
  * @param {number} weightKg - dernier poids connu
+ * @param {Array} points - pesées (weightSeries), pour régler l'intensité
  * @param {() => void} onChange - appelé après un enregistrement, pour relire les données
  */
-export default function SessionTab({ sessions, weightKg, onChange }) {
+export default function SessionTab({ sessions, weightKg, points = [], onChange }) {
   const today = dayKey(new Date());
   const dayCircuit = circuitForDate(new Date());
   const [progress, setProgress] = useState(() => loadProgress(today));
   // Circuit du jour, sauf si un autre a été choisi aujourd'hui.
   const baseCircuit = findCircuit(progress.circuitName) || dayCircuit;
-  // Jour de fatigue : mêmes exercices, tout avec des haltères de 5 kg.
-  const circuit = baseCircuit && progress.light ? lightCircuit(baseCircuit) : baseCircuit;
-  const [stationRest, setStationRest] = useState(loadRest);
+  const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
+
+  // Intensité : réglée d'après la graisse (ou choisie). Elle donne les tours,
+  // le vélo, la pause et les charges ; un réglage fait à la main gagne.
+  const [intensityMode, setMode] = useState(getIntensityMode);
+  const intensity = useMemo(() => resolveIntensity(intensityMode, points, goalKg, today), [intensityMode, points, goalKg, today]);
+  const chooseIntensity = (mode) => { setIntensityMode(mode); setMode(mode); };
+
+  const [chosenRest, setChosenRest] = useState(loadRest);
+  const stationRest = chosenRest ?? intensity.stationRest;
   const chooseRest = (seconds) => {
-    setStationRest(seconds);
+    setChosenRest(seconds);
     try { localStorage.setItem(REST_KEY, String(seconds)); } catch { /* stockage indisponible */ }
   };
-  const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
+
+  // Jour de fatigue (ou niveau doux) : mêmes exercices, tout avec des haltères de 5 kg.
+  const light = progress.light ?? intensity.lightLoads;
+  const circuit = useMemo(() => {
+    if (!baseCircuit) return null;
+    const withLoads = light ? lightCircuit(baseCircuit) : baseCircuit;
+    // Jour de fatigue : jamais de tour en plus, même au niveau soutenu.
+    const level = light && intensity.roundsDelta > 0 ? { ...intensity, roundsDelta: 0 } : intensity;
+    const rounds = roundsFor(withLoads, level, (c) => circuitSeconds(c, stationRest), MAX_SECONDS);
+    return { ...withLoads, rounds };
+  }, [baseCircuit, light, intensity, stationRest]);
   const [, tick] = useState(0);
   const [guided, setGuided] = useState(false);
 
@@ -95,7 +114,8 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
     .filter((s) => s.kind === 'bike' && String(s.id) !== bikeId)
     .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
   const bikeDone = !!ownBike || otherBikeMinutes > 0;
-  const bikeMinutes = ownBike ? ownBike.minutes : otherBikeMinutes || progress.bikeMinutes;
+  const chosenBike = progress.bikeMinutes ?? intensity.bikeMinutes;
+  const bikeMinutes = ownBike ? ownBike.minutes : otherBikeMinutes || chosenBike;
 
   const plannedMinutes = circuit ? circuitMinutes(circuit, stationRest) : 0;
   const doneMinutes = circuitDone ? todaySessions.find((s) => String(s.id) === circuitId).minutes : plannedMinutes;
@@ -144,10 +164,10 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
       label: 'Vélo',
       title: 'Vélo',
       app: 'Project Fat Loss',
-      startMs: endMs - progress.bikeMinutes * 60000,
+      startMs: endMs - chosenBike * 60000,
       endMs,
-      minutes: progress.bikeMinutes,
-      kcal: activityKcal(BIKE_MET, progress.bikeMinutes, weightKg),
+      minutes: chosenBike,
+      kcal: activityKcal(BIKE_MET, chosenBike, weightKg),
       km: null,
       source: 'app',
     });
@@ -163,6 +183,34 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
 
   return (
     <>
+      {/* ── Intensité : réglée d'après la graisse ───────────────── */}
+      <section className="db-card db-wide se-intensity" aria-labelledby="se-int-title">
+        <div className="db-card-head">
+          <h3 id="se-int-title"><Gauge size={17} aria-hidden="true" /> Intensité : {intensity.label.toLowerCase()}</h3>
+          <span className="db-card-note">{intensity.auto ? 'Réglée d\'après vos pesées' : 'Choisie à la main'}</span>
+        </div>
+        <p className="se-int-reason">{intensity.reason}</p>
+        <p className="se-int-effect">
+          {circuit ? `${circuit.rounds} tours` : 'Pas de circuit'} · vélo {intensity.bikeMinutes} min · pause {intensity.stationRest} s
+          {intensity.lightLoads ? ` · haltères de ${LIGHT_KG} kg` : ' · charges normales'}
+        </p>
+        <div className="db-metrics se-choices" role="radiogroup" aria-label="Intensité">
+          {INTENSITY_MODES.map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={mode === intensityMode}
+              className={`db-metric${mode === intensityMode ? ' active' : ''}`}
+              disabled={running || circuitDone}
+              onClick={() => chooseIntensity(mode)}
+            >
+              {mode === 'auto' ? 'Automatique' : INTENSITY_LEVELS[mode].label}
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* ── Circuit du jour ─────────────────────────────────────── */}
       <section className="db-card db-wide se" aria-labelledby="se-title">
         <div className="db-card-head">
@@ -215,7 +263,7 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
                 <label className="se-light">
                   <input
                     type="checkbox"
-                    checked={!!progress.light}
+                    checked={!!light}
                     disabled={running}
                     onChange={(event) => save({ light: event.target.checked })}
                   />

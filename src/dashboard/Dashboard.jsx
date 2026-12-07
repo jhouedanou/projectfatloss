@@ -6,7 +6,7 @@ import {
 import {
   ACTIVITY_METRICS, KINDS, KIND_LABELS, PERIODS,
   activityWeightLink, addDays, bucketActivity, currentStreak, dailyActivity, dayDate, dayKey, diffDays,
-  grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
+  fatMassKg, grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
   weightSlopePerWeek,
 } from '../services/FitMetrics';
 import { getAllSessions, getFitDays, getGoalKg, getWeeklyGoalKg, setGoalKg } from '../services/FitStore';
@@ -25,6 +25,8 @@ import CompositionDetail, { COMPOSITION_METRICS } from './CompositionDetail';
 import TabBar, { TABS, tabFromHash } from './TabBar';
 import { SyncLine } from './SyncStatus';
 import { getSources } from '../services/SyncStatus';
+import { onOpenTab, updateStatsWidget } from '../services/DeviceSurfaces';
+import { CIRCUITS } from '../data/circuits';
 import './Dashboard.css';
 
 const PERIOD_KEY = 'fit_period';
@@ -248,6 +250,38 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
     }
   };
 
+  // Widget du bureau (APK) : ses textes sont refaits quand les données changent.
+  useEffect(() => {
+    const lastPoint = points[points.length - 1];
+    const weekAgo = lastPoint ? [...points].reverse().find((p) => diffDays(p.day, lastPoint.day) >= 7) : null;
+    const fatPct = Number(lastPoint?.composition?.bodyFat);
+    const fatKg = lastPoint ? fatMassKg(lastPoint) : null;
+    const day = dailyActivity(data.days, data.sessions, today, today)[0];
+    const activity = [
+      day.steps != null ? `${fmt(day.steps)} pas` : null,
+      day.activeKcal != null ? `${fmt(day.activeKcal)} kcal` : null,
+      day.sportMinutes > 0 ? `${fmt(day.sportMinutes)} min de sport` : null,
+    ].filter(Boolean).join(' · ');
+    const weightDetail = lastPoint ? [
+      weekAgo ? `${signed(lastPoint.kg - weekAgo.kg)} kg en ${diffDays(weekAgo.day, lastPoint.day)} j` : null,
+      data.goalKg && lastPoint.kg > data.goalKg ? `reste ${fmt(lastPoint.kg - data.goalKg, 1)} kg` : null,
+    ].filter(Boolean).join(' · ') : '';
+    updateStatsWidget({
+      weight: lastPoint ? `${fmt(lastPoint.kg, 1)} kg` : '',
+      weightDetail,
+      fat: fatPct > 0 ? `${fmt(fatPct, 1)} %` : '',
+      fatDetail: fatKg != null ? `${fmt(fatKg, 1)} kg de graisse` : '',
+      day: today,
+      activity,
+      // Lundi d'abord, comme CIRCUITS.
+      circuits: CIRCUITS.map((circuit) => circuit.name).join('|'),
+      circuitDoneDay: data.sessions.some((s) => String(s.id) === `app-circuit-${today}`) ? today : '',
+    });
+  }, [points, data, today]);
+
+  // Toucher le widget ou la notification : ouvre l'onglet demandé.
+  useEffect(() => onOpenTab((name) => { window.location.hash = `#${name}`; }), []);
+
   // Échap ferme la feuille « pesée ».
   useEffect(() => {
     if (!showWeighIn) return undefined;
@@ -381,7 +415,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
 
           <div className="db-grid">
             {tab === 'seance' && (
-              <SessionTab sessions={data.sessions} weightKg={latestRecord?.weight || 147} onChange={refresh} />
+              <SessionTab sessions={data.sessions} weightKg={latestRecord?.weight || 147} points={points} onChange={refresh} />
             )}
 
             {tab === 'poids' && (

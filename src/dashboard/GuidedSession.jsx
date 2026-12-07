@@ -5,6 +5,9 @@ import { ILLUSTRATIONS, STATION_REST, WARMUP, WARMUP_SECONDS, roundRest } from '
 /** Secondes ajoutées par le bouton « + 10 s » pendant une pause. */
 const EXTRA_REST = 10;
 import { getAssetPath } from '../utils/paths';
+import {
+  clearSessionNotification, onSessionAction, requestSessionNotifications, showSessionNotification,
+} from '../services/DeviceSurfaces';
 
 const VOICE_KEY = 'fit_guided_voice';
 const NUMBERS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
@@ -28,6 +31,30 @@ export function buildSteps(circuit, stationRest = STATION_REST) {
     });
   }
   return steps;
+}
+
+const RING_RADIUS = 46;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/**
+ * Anneau qui se vide pendant l'étape, autour du grand chiffre.
+ * @param {number} left - part de l'étape qui reste, de 1 à 0
+ * @param {boolean} [rest] - pause ou échauffement : couleur neutre
+ */
+function CountRing({ left, rest = false }) {
+  return (
+    <svg className={`gs-ring${rest ? ' rest' : ''}`} viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="gs-ring-track" cx="50" cy="50" r={RING_RADIUS} />
+      <circle
+        className="gs-ring-fill"
+        cx="50"
+        cy="50"
+        r={RING_RADIUS}
+        strokeDasharray={RING_LENGTH}
+        strokeDashoffset={RING_LENGTH * (1 - left)}
+      />
+    </svg>
+  );
 }
 
 /** Bip court, sans fichier son. */
@@ -151,6 +178,38 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Notification de l'écran verrouillé (APK) : exercice en cours, compte à
+  // rebours tenu par Android, barre de progression. Mise à jour à chaque
+  // étape, répétition, pause, et chaque seconde pour les étapes au temps.
+  const noticeKey = `${stepIndex}|${paused}|${rep ?? remaining}|${extra}`;
+  useEffect(() => {
+    const where = step.type === 'warmup' ? 'Échauffement' : `Tour ${step.round + 1} / ${circuit.rounds}`;
+    const count = reps ? `${rep} / ${reps}` : clock(remaining);
+    showSessionNotification({
+      title: step.type === 'work' ? step.exercise.name : step.type === 'warmup' ? 'Échauffement' : `Pause${next ? ` · ensuite : ${next.exercise.name}` : ''}`,
+      text: step.type === 'work'
+        ? `${where} · exercice ${step.index + 1} / ${circuit.exercises.length} · ${reps ? `${count} rép.` : count} · ${step.exercise.load}`
+        : `${where} · ${count}`,
+      shortText: count,
+      paused,
+      endsAtMs: paused ? 0 : Math.round(Date.now() + Math.max(0, step.seconds - stepSeconds) * 1000),
+      max: reps || Math.round(step.seconds),
+      progress: reps ? rep : Math.min(Math.round(step.seconds), Math.round(stepSeconds)),
+    });
+  }, [noticeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Boutons de la notification : Pause / Reprendre, Passer.
+  const controls = useRef({});
+  controls.current = { togglePause: () => togglePause(), skip: () => goTo(stepIndex + 1) };
+  useEffect(() => {
+    requestSessionNotifications();
+    const stop = onSessionAction((action) => {
+      if (action === 'toggle') controls.current.togglePause();
+      if (action === 'skip') controls.current.skip();
+    });
+    return () => { stop(); clearSessionNotification(); };
+  }, []);
+
   // Écran allumé pendant la séance, son prêt, voix coupée en sortant.
   useEffect(() => {
     try {
@@ -200,6 +259,8 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
 
   const shown = step.type === 'work' ? step.exercise : next?.exercise;
   const progress = ((stepIndex + Math.min(1, stepSeconds / step.seconds)) / steps.length) * 100;
+  // Part de l'étape qui reste (1 → 0) : l'anneau se vide avec elle.
+  const left = Math.max(0, Math.min(1, 1 - stepSeconds / step.seconds));
 
   return (
     <div className="gs" role="dialog" aria-modal="true" aria-label="Séance guidée">
@@ -225,6 +286,7 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
             <h2 className="gs-name">{step.exercise.name}</h2>
             <p className="gs-load">{step.exercise.load}</p>
             <div className="gs-count" role="timer" aria-live="off">
+              <CountRing left={left} />
               {reps ? (
                 <><span className="gs-big">{rep}</span><span className="gs-of">sur {reps}</span></>
               ) : (
@@ -236,7 +298,8 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
         ) : (
           <>
             <p className="gs-kicker">{step.type === 'warmup' ? 'Échauffement' : step.endsRound ? 'Pause entre deux tours' : 'Pause'}</p>
-            <div className="gs-count" role="timer" aria-live="off">
+            <div className={`gs-count${step.type === 'warmup' ? ' wide' : ''}`} role="timer" aria-live="off">
+              <CountRing left={left} rest />
               <span className="gs-big">{step.type === 'warmup' ? clock(remaining) : remaining}</span>
               {step.type !== 'warmup' && <span className="gs-of">secondes</span>}
             </div>

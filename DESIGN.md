@@ -182,7 +182,7 @@ Barre d'onglets du bas : 4 onglets + Démarrer central, icône + libellé en fra
 
 ### Séance pas à pas (signature)
 
-Illustration de l'exercice, nom, charge, consignes, puis la barre flottante (liste, précédent, vidéo, lecture, suivant). Pendant le rythme, le compteur de répétitions est **l'élément le plus grand de l'écran**.
+Illustration de l'exercice, nom, charge, consignes, puis la barre flottante (liste, précédent, vidéo, lecture, suivant). Pendant le rythme, le compteur de répétitions est **l'élément le plus grand de l'écran**. Un anneau l'entoure et se vide pendant l'étape (rouge pour l'exercice, gris pour la pause) ; sans transition si « réduire les animations » est actif.
 
 ## Do's and Don'ts
 
