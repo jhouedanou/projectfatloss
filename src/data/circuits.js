@@ -6,8 +6,9 @@
  * allongé (il n'est pas très stable) ; au sol, seulement les crunchs.
  * Chaque exercice a sa fiche : illustration, charge, consigne, vidéo.
  *
- * Un circuit par jour, du lundi au samedi, en alternant les muscles. Le
- * dimanche : pas de circuit, seulement le vélo.
+ * Un circuit par jour, en alternant les muscles. Du lundi au samedi : 4 tours
+ * de 5 exercices. Le dimanche : un circuit plus léger aux haltères, 3 tours de
+ * 7 exercices, tout debout.
  *
  * Durée (voir circuitMinutes dans services/Plan.js) : échauffement, puis
  * `rounds` tours ; chaque exercice dure `seconds` secondes, avec STATION_REST
@@ -37,7 +38,7 @@ export const ILLUSTRATIONS = {
 const reps = (illustration, name, load, tip, count = 12) => ({ name, load, tip, illustration, reps: count, seconds: REPS_SECONDS });
 const timed = (illustration, name, load, tip, seconds = 40) => ({ name, load, tip, illustration, reps: null, seconds });
 
-/** Indexés par jour de la semaine : 0 = lundi … 5 = samedi. */
+/** Indexés par jour de la semaine : 0 = lundi … 6 = dimanche. */
 export const CIRCUITS = [
   {
     name: 'Bas du corps',
@@ -111,9 +112,23 @@ export const CIRCUITS = [
       timed('cardio', 'Boxe avec haltères', 'Haltères 2 × 5 kg', 'Directs et crochets, pieds au sol, sans bloquer les coudes.'),
     ],
   },
+  {
+    name: 'Haut du corps aux haltères',
+    focus: 'Épaules, bras, dos ; séance plus légère',
+    rounds: 3,
+    exercises: [
+      reps('legs', 'Squat avec élévation frontale', 'Haltères 2 × 5 kg', 'En descendant, montez les haltères devant vous, bras tendus, jusqu\'aux épaules.', 10),
+      reps('shoulders', 'Rotations externes', 'Haltères 2 × 5 kg', 'Coudes pliés à 90° collés au corps, écartez les avant-bras vers l\'extérieur, lentement.'),
+      reps('arms', 'Extension des triceps debout', 'Haltère 10 kg', 'Haltère tenu à deux mains derrière la tête, tendez les bras, coudes serrés.', 10),
+      reps('back', 'Rowing haltères penché', 'Haltères 2 × 15 kg', 'Buste penché, dos plat, tirez les deux haltères vers les hanches.'),
+      reps('shoulders', 'Élévations latérales', 'Haltères 2 × 5 kg', 'Bras presque tendus, montez jusqu\'aux épaules, descendez lentement.'),
+      reps('arms', 'Curl des biceps', 'Haltères 2 × 10 kg', 'Coudes collés au corps, montez sans balancer le buste.'),
+      reps('shoulders', 'Oiseau penché puis curl marteau', 'Haltères 2 × 5 kg', 'Buste penché, ouvrez les bras sur les côtés ; redressez-vous, puis pliez les bras, pouces vers le haut.'),
+    ],
+  },
 ];
 
-/** Circuit du jour, ou null le dimanche. */
+/** Circuit du jour (null seulement si aucun circuit n'est prévu ce jour-là). */
 export function circuitForDate(date = new Date()) {
   const weekday = (date.getDay() + 6) % 7; // 0 = lundi
   return weekday < CIRCUITS.length ? CIRCUITS[weekday] : null;
