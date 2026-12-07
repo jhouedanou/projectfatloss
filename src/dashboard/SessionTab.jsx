@@ -1,16 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { Bike, Check, CircleAlert, CirclePlay, Pause, Play, RotateCcw, Timer, Volume2 } from 'lucide-react';
-import { ALL_CIRCUITS, ILLUSTRATIONS, ROUND_REST, STATION_REST, WARMUP, circuitForDate, findCircuit } from '../data/circuits';
+import {
+  ALL_CIRCUITS, ILLUSTRATIONS, LIGHT_KG, REST_CHOICES, STATION_REST, WARMUP,
+  circuitForDate, findCircuit, lightCircuit, roundRest,
+} from '../data/circuits';
 import { getAssetPath } from '../utils/paths';
 import GuidedSession from './GuidedSession';
 import {
-  BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, DEFAULT_BIKE_MINUTES, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
+  BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, DEFAULT_BIKE_MINUTES, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
   activityKcal, circuitMinutes, dayPlan,
 } from '../services/Plan';
 import { dayKey } from '../services/FitMetrics';
 import { addOwnSession, getWeeklyGoalKg, removeFitSession, setWeeklyGoalKg } from '../services/FitStore';
 
 const PROGRESS_KEY = 'fit_session_progress';
+// Pause entre deux exercices : réglage gardé d'un jour à l'autre.
+const REST_KEY = 'fit_station_rest';
+
+function loadRest() {
+  try {
+    const saved = Number(localStorage.getItem(REST_KEY));
+    if (REST_CHOICES.includes(saved)) return saved;
+  } catch { /* stockage indisponible */ }
+  return STATION_REST;
+}
 const MAX_SECONDS = 30 * 60;
 
 const fmt = (value, decimals = 0) =>
@@ -44,7 +57,14 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
   const dayCircuit = circuitForDate(new Date());
   const [progress, setProgress] = useState(() => loadProgress(today));
   // Circuit du jour, sauf si un autre a été choisi aujourd'hui.
-  const circuit = findCircuit(progress.circuitName) || dayCircuit;
+  const baseCircuit = findCircuit(progress.circuitName) || dayCircuit;
+  // Jour de fatigue : mêmes exercices, tout avec des haltères de 5 kg.
+  const circuit = baseCircuit && progress.light ? lightCircuit(baseCircuit) : baseCircuit;
+  const [stationRest, setStationRest] = useState(loadRest);
+  const chooseRest = (seconds) => {
+    setStationRest(seconds);
+    try { localStorage.setItem(REST_KEY, String(seconds)); } catch { /* stockage indisponible */ }
+  };
   const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
   const [, tick] = useState(0);
   const [guided, setGuided] = useState(false);
@@ -77,9 +97,9 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
   const bikeDone = !!ownBike || otherBikeMinutes > 0;
   const bikeMinutes = ownBike ? ownBike.minutes : otherBikeMinutes || progress.bikeMinutes;
 
-  const plannedMinutes = circuit ? circuitMinutes(circuit) : 0;
+  const plannedMinutes = circuit ? circuitMinutes(circuit, stationRest) : 0;
   const doneMinutes = circuitDone ? todaySessions.find((s) => String(s.id) === circuitId).minutes : plannedMinutes;
-  const plan = dayPlan({ kgPerWeek: goalKg, weightKg, circuitMin: doneMinutes, bikeMin: bikeMinutes });
+  const plan = dayPlan({ kgPerWeek: goalKg, weightKg, circuitMin: doneMinutes, bikeMin: bikeMinutes, circuitMet: circuit?.light ? LIGHT_CIRCUIT_MET : CIRCUIT_MET });
 
   const record = (session) => {
     addOwnSession(session);
@@ -98,12 +118,12 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
       id: circuitId,
       kind: 'strength',
       label: 'Circuit',
-      title: `Circuit · ${circuit.name}`,
+      title: `Circuit · ${circuit.name}${circuit.light ? ' (jour de fatigue)' : ''}`,
       app: 'Project Fat Loss',
       startMs: endMs - seconds * 1000,
       endMs,
       minutes,
-      kcal: activityKcal(CIRCUIT_MET, minutes, weightKg),
+      kcal: activityKcal(circuit.light ? LIGHT_CIRCUIT_MET : CIRCUIT_MET, minutes, weightKg),
       km: null,
       source: 'app',
     });
@@ -147,7 +167,7 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
       <section className="db-card db-wide se" aria-labelledby="se-title">
         <div className="db-card-head">
           <h3 id="se-title">
-            {!circuit ? 'Pas de circuit aujourd\'hui' : `${circuit === dayCircuit ? 'Circuit du jour' : 'Circuit choisi'} : ${circuit.name}`}
+            {!circuit ? 'Pas de circuit aujourd\'hui' : `${baseCircuit === dayCircuit ? 'Circuit du jour' : 'Circuit choisi'} : ${circuit.name}`}
           </h3>
           {circuit && <span className="db-card-note">{circuit.rounds} tours · {plannedMinutes} min</span>}
         </div>
@@ -161,7 +181,7 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
                 <label htmlFor="se-pick">Changer de circuit</label>
                 <select
                   id="se-pick"
-                  value={circuit.name}
+                  value={baseCircuit.name}
                   disabled={running}
                   onChange={(event) => save({ circuitName: event.target.value, rounds: 0, elapsed: 0, startedAt: null })}
                 >
@@ -173,7 +193,40 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
                 </select>
               </div>
             )}
-            <p className="se-focus">{circuit.focus}. {STATION_REST} s entre deux exercices, {ROUND_REST} s entre deux tours.</p>
+            {!circuitDone && (
+              <>
+                <div className="se-option">
+                  <span id="se-rest-label">Pause entre deux exercices</span>
+                  <div className="db-metrics se-choices" role="radiogroup" aria-labelledby="se-rest-label">
+                    {REST_CHOICES.map((seconds) => (
+                      <button
+                        key={seconds}
+                        type="button"
+                        role="radio"
+                        aria-checked={seconds === stationRest}
+                        className={`db-metric${seconds === stationRest ? ' active' : ''}`}
+                        onClick={() => chooseRest(seconds)}
+                      >
+                        {seconds} s
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="se-light">
+                  <input
+                    type="checkbox"
+                    checked={!!progress.light}
+                    disabled={running}
+                    onChange={(event) => save({ light: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Jour de fatigue</strong>
+                    Mêmes exercices, tout avec des haltères de {LIGHT_KG} kg.
+                  </span>
+                </label>
+              </>
+            )}
+            <p className="se-focus">{circuit.focus}. {stationRest} s entre deux exercices, {roundRest(stationRest)} s entre deux tours.</p>
             <p className="se-warmup">{WARMUP}</p>
 
             <ol className="se-list">
@@ -280,6 +333,7 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
       {guided && circuit && (
         <GuidedSession
           circuit={circuit}
+          stationRest={stationRest}
           onRound={(round) => save({ rounds: round })}
           onFinish={(seconds) => { setGuided(false); finishCircuit(seconds); }}
           onClose={() => setGuided(false)}

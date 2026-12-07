@@ -11,13 +11,20 @@
  * 7 exercices, tout debout.
  *
  * Durée (voir circuitMinutes dans services/Plan.js) : échauffement, puis
- * `rounds` tours ; chaque exercice dure `seconds` secondes, avec STATION_REST
- * entre deux exercices et ROUND_REST entre deux tours. Tout tient sous 30 min.
+ * `rounds` tours ; chaque exercice dure `seconds` secondes, avec une pause
+ * entre deux exercices (5 s d'office, réglable) et une pause plus longue entre
+ * deux tours. Avec la pause de 5 s, tout tient largement sous 30 min.
  */
 
 export const WARMUP_SECONDS = 180;
-export const STATION_REST = 15;
-export const ROUND_REST = 60;
+/** Pause entre deux exercices : 5 s d'office, réglable dans l'onglet Séance. */
+export const STATION_REST = 5;
+export const REST_CHOICES = [5, 10, 15, 30];
+/** Pause entre deux tours : quatre fois la pause entre exercices, 60 s au plus. */
+export const roundRest = (stationRest) => Math.min(60, stationRest * 4);
+export const ROUND_REST = roundRest(STATION_REST);
+/** Charge du jour de fatigue : tout se fait avec des haltères de 5 kg. */
+export const LIGHT_KG = 5;
 /** Durée d'un exercice quand il se compte en répétitions (12 répétitions posées). */
 export const REPS_SECONDS = 40;
 
@@ -163,6 +170,27 @@ export const EXTRA_CIRCUITS = [
     ],
   },
 ];
+
+/**
+ * Version « jour de fatigue » d'un circuit : mêmes exercices, mais tout avec
+ * des haltères de 5 kg (la barre est remplacée par deux haltères).
+ */
+export function lightCircuit(circuit) {
+  return {
+    ...circuit,
+    light: true,
+    exercises: circuit.exercises.map((exercise) => {
+      const withBar = exercise.load === BAR;
+      const single = /^Haltère \d/.test(exercise.load);
+      return {
+        ...exercise,
+        name: exercise.name.replace(' à la barre', ' aux haltères'),
+        load: single ? `Haltère ${LIGHT_KG} kg` : `Haltères 2 × ${LIGHT_KG} kg`,
+        tip: withBar ? `Même mouvement, avec deux haltères de ${LIGHT_KG} kg à la place de la barre. ${exercise.tip}` : exercise.tip,
+      };
+    }),
+  };
+}
 
 /** Tous les circuits : ceux de la semaine, puis ceux sans jour fixe. */
 export const ALL_CIRCUITS = [...CIRCUITS, ...EXTRA_CIRCUITS];
