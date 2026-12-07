@@ -985,3 +985,18 @@
 .gs-main { background: var(--acc-2); border-color: var(--acc-2); color: var(--on-acc); }
 @media (min-width: 900px) and (min-height: 600px) { .gs-illu { max-height: 32vh; } }
 @media (max-height: 560px) { .gs-illu { display: none; } }
+
+/* Choix d'un autre circuit que celui du jour */
+.se-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.se-pick label { font-size: 0.8125rem; color: var(--label-2); }
+.se-pick select {
+  flex: 1 1 220px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--sep);
+  border-radius: var(--r-sm);
+  background: var(--card-2, #2a2a2c);
+  color: var(--label);
+  font: 400 16px var(--font-text);
+}
+.se-pick select:disabled { opacity: .5; }

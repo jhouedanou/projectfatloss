@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bike, Check, CircleAlert, CirclePlay, Pause, Play, RotateCcw, Timer, Volume2 } from 'lucide-react';
-import { ILLUSTRATIONS, ROUND_REST, STATION_REST, WARMUP, circuitForDate } from '../data/circuits';
+import { ALL_CIRCUITS, ILLUSTRATIONS, ROUND_REST, STATION_REST, WARMUP, circuitForDate, findCircuit } from '../data/circuits';
 import { getAssetPath } from '../utils/paths';
 import GuidedSession from './GuidedSession';
 import {
@@ -41,8 +41,10 @@ function loadProgress(day) {
  */
 export default function SessionTab({ sessions, weightKg, onChange }) {
   const today = dayKey(new Date());
-  const circuit = circuitForDate(new Date());
+  const dayCircuit = circuitForDate(new Date());
   const [progress, setProgress] = useState(() => loadProgress(today));
+  // Circuit du jour, sauf si un autre a été choisi aujourd'hui.
+  const circuit = findCircuit(progress.circuitName) || dayCircuit;
   const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
   const [, tick] = useState(0);
   const [guided, setGuided] = useState(false);
@@ -144,7 +146,9 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
       {/* ── Circuit du jour ─────────────────────────────────────── */}
       <section className="db-card db-wide se" aria-labelledby="se-title">
         <div className="db-card-head">
-          <h3 id="se-title">{circuit ? `Circuit du jour : ${circuit.name}` : 'Dimanche : pas de circuit'}</h3>
+          <h3 id="se-title">
+            {!circuit ? 'Pas de circuit aujourd\'hui' : `${circuit === dayCircuit ? 'Circuit du jour' : 'Circuit choisi'} : ${circuit.name}`}
+          </h3>
           {circuit && <span className="db-card-note">{circuit.rounds} tours · {plannedMinutes} min</span>}
         </div>
 
@@ -152,6 +156,23 @@ export default function SessionTab({ sessions, weightKg, onChange }) {
           <p className="se-rest">Jour de repos pour les muscles. Seul le vélo est au programme, plus bas.</p>
         ) : (
           <>
+            {!circuitDone && (
+              <div className="se-pick">
+                <label htmlFor="se-pick">Changer de circuit</label>
+                <select
+                  id="se-pick"
+                  value={circuit.name}
+                  disabled={running}
+                  onChange={(event) => save({ circuitName: event.target.value, rounds: 0, elapsed: 0, startedAt: null })}
+                >
+                  {ALL_CIRCUITS.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}{c === dayCircuit ? ' (circuit du jour)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <p className="se-focus">{circuit.focus}. {STATION_REST} s entre deux exercices, {ROUND_REST} s entre deux tours.</p>
             <p className="se-warmup">{WARMUP}</p>
 

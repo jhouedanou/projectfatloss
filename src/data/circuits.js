@@ -128,6 +128,48 @@ export const CIRCUITS = [
   },
 ];
 
+/**
+ * Circuits en plus, sans jour fixe : on les choisit dans l'onglet Séance à la
+ * place du circuit du jour. Tout aux haltères, debout.
+ */
+export const EXTRA_CIRCUITS = [
+  {
+    name: 'Épaules aux haltères',
+    focus: 'Épaules surtout, biceps, dos',
+    rounds: 3,
+    exercises: [
+      reps('shoulders', 'Presse alternée aux haltères', 'Haltères 2 × 10 kg', 'Haltères aux épaules, poussez un bras au-dessus de la tête, puis l\'autre, sans pencher le buste.'),
+      reps('arms', 'Curl des biceps', 'Haltères 2 × 10 kg', 'Coudes collés au corps, montez sans balancer le buste.'),
+      reps('shoulders', 'Développé épaules alterné', 'Haltères 2 × 10 kg', 'Coudes écartés, paumes vers l\'avant, poussez un bras puis l\'autre. 6 par bras.'),
+      reps('shoulders', 'Développé à un bras, gauche', 'Haltère 10 kg', 'Main droite sur la hanche, ventre serré, poussez l\'haltère au-dessus de la tête.'),
+      reps('shoulders', 'Développé à un bras, droit', 'Haltère 10 kg', 'Main gauche sur la hanche, ventre serré, poussez l\'haltère au-dessus de la tête.'),
+      reps('back', 'Rowing penché, fesses au mur', 'Haltères 2 × 15 kg', 'Fesses contre le mur, buste penché, dos plat, tirez les haltères vers les hanches.'),
+      reps('shoulders', 'Élévations frontales', 'Haltères 2 × 5 kg', 'Bras tendus, montez les haltères devant vous jusqu\'aux épaules, descendez lentement.'),
+    ],
+  },
+  {
+    name: 'Dos et épaules aux haltères',
+    focus: 'Dos, épaules, biceps, un peu de jambes',
+    rounds: 3,
+    exercises: [
+      reps('shoulders', 'Oiseau penché puis curl marteau', 'Haltères 2 × 5 kg', 'Buste penché, ouvrez les bras sur les côtés ; redressez-vous, puis pliez les bras, pouces vers le haut.'),
+      reps('arms', 'Curl des biceps', 'Haltères 2 × 10 kg', 'Coudes collés au corps, montez sans balancer le buste.'),
+      reps('shoulders', 'Développé à un bras, gauche', 'Haltère 10 kg', 'Main droite sur la hanche, ventre serré, poussez l\'haltère au-dessus de la tête.'),
+      reps('shoulders', 'Développé à un bras, droit', 'Haltère 10 kg', 'Main gauche sur la hanche, ventre serré, poussez l\'haltère au-dessus de la tête.'),
+      reps('shoulders', 'Presse alternée aux haltères', 'Haltères 2 × 10 kg', 'Haltères aux épaules, poussez un bras au-dessus de la tête, puis l\'autre, sans pencher le buste.'),
+      reps('legs', 'Squat avec élévation frontale', 'Haltères 2 × 5 kg', 'En descendant, montez les haltères devant vous, bras tendus, jusqu\'aux épaules.', 10),
+      reps('back', 'Rowing haltères penché', 'Haltères 2 × 15 kg', 'Buste penché, dos plat, tirez les deux haltères vers les hanches.'),
+      reps('back', 'Rowing penché, fesses au mur', 'Haltères 2 × 15 kg', 'Fesses contre le mur, buste penché, dos plat, tirez les haltères vers les hanches.'),
+    ],
+  },
+];
+
+/** Tous les circuits : ceux de la semaine, puis ceux sans jour fixe. */
+export const ALL_CIRCUITS = [...CIRCUITS, ...EXTRA_CIRCUITS];
+
+/** Circuit par son nom, ou null. */
+export const findCircuit = (name) => ALL_CIRCUITS.find((circuit) => circuit.name === name) || null;
+
 /** Circuit du jour (null seulement si aucun circuit n'est prévu ce jour-là). */
 export function circuitForDate(date = new Date()) {
   const weekday = (date.getDay() + 6) % 7; // 0 = lundi
