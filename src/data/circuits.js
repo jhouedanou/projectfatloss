@@ -6,9 +6,10 @@
  * allongé (il n'est pas très stable) ; au sol, seulement les crunchs.
  * Chaque exercice a sa fiche : illustration, charge, consigne, vidéo.
  *
- * Un circuit par jour, en alternant les muscles. Du lundi au samedi : 4 tours
- * de 5 exercices. Le dimanche : un circuit plus léger aux haltères, 3 tours de
- * 7 exercices, tout debout.
+ * Un circuit par jour du lundi au samedi, en alternant les muscles : 4 tours
+ * de 5 exercices. Le dimanche : repos complet (voir data/week.js), pas de
+ * circuit. Les circuits sans jour fixe (EXTRA_CIRCUITS) se choisissent à la
+ * place de celui du jour.
  *
  * Durée (voir circuitMinutes dans services/Plan.js) : échauffement, puis
  * `rounds` tours ; chaque exercice dure `seconds` secondes, avec une pause
@@ -45,7 +46,7 @@ export const ILLUSTRATIONS = {
 const reps = (illustration, name, load, tip, count = 12) => ({ name, load, tip, illustration, reps: count, seconds: REPS_SECONDS });
 const timed = (illustration, name, load, tip, seconds = 40) => ({ name, load, tip, illustration, reps: null, seconds });
 
-/** Indexés par jour de la semaine : 0 = lundi … 6 = dimanche. */
+/** Indexés par jour de la semaine : 0 = lundi … 5 = samedi ; pas de circuit le dimanche. */
 export const CIRCUITS = [
   {
     name: 'Bas du corps',
@@ -119,6 +120,16 @@ export const CIRCUITS = [
       timed('cardio', 'Boxe avec haltères', 'Haltères 2 × 5 kg', 'Directs et crochets, pieds au sol, sans bloquer les coudes.'),
     ],
   },
+];
+
+const BIKE = "Vélo d'appartement";
+
+/**
+ * Circuits en plus, sans jour fixe : on les choisit dans l'onglet Séance à la
+ * place du circuit du jour. Aux haltères, debout (le premier est l'ancien
+ * circuit du dimanche) ; le dernier mêle vélo, cardio sans sauts et musculation.
+ */
+export const EXTRA_CIRCUITS = [
   {
     name: 'Haut du corps aux haltères',
     focus: 'Épaules, bras, dos ; séance plus légère',
@@ -133,16 +144,6 @@ export const CIRCUITS = [
       reps('shoulders', 'Oiseau penché puis curl marteau', 'Haltères 2 × 5 kg', 'Buste penché, ouvrez les bras sur les côtés ; redressez-vous, puis pliez les bras, pouces vers le haut.'),
     ],
   },
-];
-
-const BIKE = "Vélo d'appartement";
-
-/**
- * Circuits en plus, sans jour fixe : on les choisit dans l'onglet Séance à la
- * place du circuit du jour. Aux haltères, debout ; le dernier mêle vélo,
- * cardio sans sauts et musculation.
- */
-export const EXTRA_CIRCUITS = [
   {
     name: 'Épaules aux haltères',
     focus: 'Épaules surtout, biceps, dos',
