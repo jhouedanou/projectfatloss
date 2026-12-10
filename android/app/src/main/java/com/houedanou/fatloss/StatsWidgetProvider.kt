@@ -43,6 +43,8 @@ class StatsWidgetProvider : AppWidgetProvider() {
             val circuitDone = prefs.getString("circuitDoneDay", "") == today.toString()
             val circuit = when {
                 circuitName == null -> "Ouvrez l'application"
+                // Dimanche : pas de circuit, rien « à faire ».
+                circuitName == "Repos" -> "Repos complet"
                 circuitDone -> "$circuitName · fait"
                 else -> "$circuitName · à faire"
             }

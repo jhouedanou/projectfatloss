@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CircleAlert, CirclePlay, Gauge, HeartPulse, Minus, Pause, Play, Plus, RotateCcw, Timer, Volume2 } from 'lucide-react';
+import { CalendarDays, Check, CircleAlert, CirclePlay, Gauge, HeartPulse, Minus, Moon, Pause, Play, Plus, RotateCcw, Timer, Volume2 } from 'lucide-react';
 import { INTENSITY_LEVELS, INTENSITY_MODES, getIntensityMode, resolveIntensity, roundsFor, setIntensityMode } from '../services/Intensity';
 import {
   ALL_CIRCUITS, ILLUSTRATIONS, LIGHT_KG, REST_CHOICES, WARMUP,
@@ -8,13 +8,26 @@ import {
 import { getAssetPath } from '../utils/paths';
 import GuidedSession, { loadSpeed, speedLabel } from './GuidedSession';
 import {
-  BIKE_CHOICES, BIKE_MET, CARDIO_ACTIVITIES, CIRCUIT_MET, KIND_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
-  activityKcal, circuitMinutes, circuitSeconds, dailyDeficit, dayPlan, minutesFor,
+  BIKE_CHOICES, BIKE_MET, CARDIO_ACTIVITIES, CIRCUIT_MET, KIND_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL,
+  activityKcal, circuitMinutes, circuitSeconds, clampGoal, clockLabel, dailyDeficit, dayPlan, daySchedule, goalChoices,
+  minutesFor, parseClock,
 } from '../services/Plan';
+import { REST_TIPS, dayProgram } from '../data/week';
 import { dayKey } from '../services/FitMetrics';
 import { addOwnSession, getWeeklyGoalKg, removeFitSession, setWeeklyGoalKg } from '../services/FitStore';
 
 const PROGRESS_KEY = 'fit_session_progress';
+// Heure de lever, pour les horaires conseillés (« 06:30 »).
+const WAKE_KEY = 'fit_wake_time';
+const DEFAULT_WAKE = '06:30';
+
+function loadWake() {
+  try {
+    const saved = localStorage.getItem(WAKE_KEY);
+    if (parseClock(saved) != null) return saved;
+  } catch { /* stockage indisponible */ }
+  return DEFAULT_WAKE;
+}
 // Pause entre deux exercices : réglage gardé d'un jour à l'autre.
 const REST_KEY = 'fit_station_rest';
 
@@ -65,7 +78,18 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   const [progress, setProgress] = useState(() => loadProgress(today));
   // Circuit du jour, sauf si un autre a été choisi aujourd'hui.
   const baseCircuit = findCircuit(progress.circuitName) || dayCircuit;
-  const [goalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
+  const [storedGoalKg, setGoalKg] = useState(() => getWeeklyGoalKg() || DEFAULT_WEEKLY_GOAL);
+  // Au plus 1 % du poids par semaine : un objectif plus haut est ramené au plafond.
+  const goals = goalChoices(weightKg);
+  const goalKg = clampGoal(storedGoalKg, weightKg);
+  // Programme de la semaine : séance 2 du jour, ou repos le dimanche.
+  const program = dayProgram(new Date());
+  const [wake, setWake] = useState(loadWake);
+  const chooseWake = (value) => {
+    setWake(value);
+    if (parseClock(value) == null) return;
+    try { localStorage.setItem(WAKE_KEY, value); } catch { /* stockage indisponible */ }
+  };
 
   // Intensité : réglée d'après la graisse (ou choisie). Elle donne les tours,
   // le vélo, la pause et les charges ; un réglage fait à la main gagne.
@@ -124,7 +148,8 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   const cardioDone = [...todaySessions.filter((s) => ownIds.has(String(s.id))), ...outside];
   const cardioDoneKcal = cardioDone.reduce((sum, s) => sum + sessionKcal(s), 0);
   // Complément visé : des minutes de vélo, réglées d'office par l'intensité.
-  const chosenBike = progress.bikeMinutes ?? intensity.bikeMinutes;
+  // Jour de repos : rien de visé, sauf choix fait à la main.
+  const chosenBike = progress.bikeMinutes ?? (program.rest ? 0 : intensity.bikeMinutes);
   const targetKcal = activityKcal(BIKE_MET, chosenBike, weightKg);
 
   const plannedMinutes = circuit ? circuitMinutes(circuit, stationRest) : 0;
@@ -182,6 +207,14 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
     return Math.min(CARDIO_MAX, needed);
   };
 
+  // Activité conseillée par le programme : en tête de liste.
+  const advised = CARDIO_ACTIVITIES.find((a) => a.key === program.activity) || null;
+  const cardioList = advised ? [advised, ...CARDIO_ACTIVITIES.filter((a) => a !== advised)] : CARDIO_ACTIVITIES;
+  const advisedDone = advised ? ownCardio(advised.key) : null;
+  const advisedMinutes = advised ? (advisedDone ? advisedDone.minutes : cardioMinutes(advised)) : 0;
+  const schedule = daySchedule(parseClock(wake) ?? parseClock(DEFAULT_WAKE), circuit ? plannedMinutes : 0, advisedMinutes);
+  const weekday = new Date().toLocaleDateString('fr-FR', { weekday: 'long' });
+
   const stepCardio = (activity, delta) => {
     const minutes = Math.min(CARDIO_MAX, Math.max(1, cardioMinutes(activity) + delta));
     save({ cardioMinutes: { ...(progress.cardioMinutes || {}), [activity.key]: minutes } });
@@ -218,6 +251,88 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
 
   return (
     <>
+      {/* ── Programme du jour : deux séances, ou repos ──────────── */}
+      <section className="db-card db-wide se-week" aria-labelledby="se-week-title">
+        <div className="db-card-head">
+          <h3 id="se-week-title"><CalendarDays size={17} aria-hidden="true" /> Programme du jour : {weekday}</h3>
+          <span className="db-card-note">Lundi au samedi : 2 séances · dimanche : repos</span>
+        </div>
+        {program.rest ? (
+          <>
+            <p className="se-week-rest"><strong>{program.title}.</strong> {program.how}</p>
+            <p className="se-or">{program.why}</p>
+          </>
+        ) : (
+          <ol className="se-day">
+            <li className={circuitDone ? 'done' : ''}>
+              <span className="se-day-time">{schedule.first != null ? clockLabel(schedule.first) : 'Matin'}</span>
+              <div className="se-day-copy">
+                <strong>Séance 1 · {circuit ? `Circuit ${circuit.name}` : 'pas de circuit'}{circuitDone ? ' · fait' : ''}</strong>
+                <span>{circuit ? `${plannedMinutes} min, le matin. Détail plus bas.` : 'Repos pour les muscles.'}</span>
+              </div>
+            </li>
+            <li className={advisedDone ? 'done' : ''}>
+              <span className="se-day-time">{schedule.cardio != null ? clockLabel(schedule.cardio) : '—'}</span>
+              <div className="se-day-copy">
+                <strong>Séance 2 · {program.title}{advisedDone ? ' · fait' : ''}</strong>
+                <span>
+                  {advisedMinutes} min{program.games.length ? ` · ${program.games.join(' ou ')}` : ''}
+                </span>
+                <p>{program.how}</p>
+                <p className="se-day-why">{program.why}</p>
+                {program.bonus && <p className="se-day-why">{program.bonus}</p>}
+              </div>
+            </li>
+          </ol>
+        )}
+      </section>
+
+      {/* ── Repos et horaires ───────────────────────────────────── */}
+      <section className="db-card db-wide se-sleep" aria-labelledby="se-sleep-title">
+        <div className="db-card-head">
+          <h3 id="se-sleep-title"><Moon size={17} aria-hidden="true" /> Repos et horaires</h3>
+          <span className="db-card-note">8 h de sommeil visées</span>
+        </div>
+        <div className="se-option">
+          <label htmlFor="se-wake">Heure de lever</label>
+          <input
+            id="se-wake"
+            className="se-wake"
+            type="time"
+            step="900"
+            value={wake}
+            onChange={(event) => chooseWake(event.target.value)}
+          />
+        </div>
+        <table className="se-math">
+          <caption className="sr-only">Horaires conseillés pour un lever à {clockLabel(schedule.wake)}</caption>
+          <tbody>
+            {!program.rest && schedule.first != null && (
+              <tr><th scope="row">Séance 1 (muscu)</th><td>{clockLabel(schedule.first)}</td></tr>
+            )}
+            {!program.rest && advised && (
+              <tr>
+                <th scope="row">Séance 2 (cardio) : au moins 6 h après, finie 3 h avant le coucher</th>
+                <td>{schedule.tight ? `dès ${clockLabel(schedule.cardioEarliest)}` : `entre ${clockLabel(schedule.cardioEarliest)} et ${clockLabel(schedule.cardioLatest)}`}</td>
+              </tr>
+            )}
+            <tr><th scope="row">Dernier repas</th><td>vers {clockLabel(schedule.lastMeal)}</td></tr>
+            <tr><th scope="row">Casque VR et écrans rangés</th><td>{clockLabel(schedule.screensOff)}</td></tr>
+            <tr className="se-math-total"><th scope="row">Coucher</th><td>{clockLabel(schedule.bed)}</td></tr>
+          </tbody>
+        </table>
+        {!program.rest && schedule.tight && (
+          <p className="se-note warn">
+            <CircleAlert size={15} aria-hidden="true" />
+            <span>Avec ce lever, 6 h entre les séances et 3 h avant le coucher ne tiennent pas ensemble : faites la séance 2 plus courte, dès {clockLabel(schedule.cardioEarliest)}.</span>
+          </p>
+        )}
+        <ul className="se-tips">
+          {REST_TIPS.map((tip) => <li key={tip}>{tip}</li>)}
+        </ul>
+        <p className="db-caption">Repères généraux pour un adulte (7 à 9 h de sommeil), pas un avis médical.</p>
+      </section>
+
       {/* ── Intensité : réglée d'après la graisse ───────────────── */}
       <section className="db-card db-wide se-intensity" aria-labelledby="se-int-title">
         <div className="db-card-head">
@@ -256,7 +371,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
         </div>
 
         {!circuit ? (
-          <p className="se-rest">Jour de repos pour les muscles. Seul le cardio est au programme, plus bas.</p>
+          <p className="se-rest">{program.rest ? `${program.title}. ${program.how}` : 'Jour de repos pour les muscles. Seul le cardio est au programme, plus bas.'}</p>
         ) : (
           <>
             {!circuitDone && (
@@ -313,8 +428,9 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             <p className="se-warmup">{WARMUP}</p>
 
             <ol className="se-list">
-              {circuit.exercises.map((exercise) => (
-                <li key={exercise.name}>
+              {circuit.exercises.map((exercise, index) => (
+                // Un même exercice peut revenir dans un tour (vélo) : l'index distingue.
+                <li key={`${index}-${exercise.name}`}>
                   <img
                     className="se-ex-illu"
                     src={getAssetPath(`/illustrations/${exercise.illustration}.webp`)}
@@ -458,7 +574,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
         )}
         <p className="se-or">Choisissez une ou plusieurs activités. Les minutes se recalculent à chaque case cochée.</p>
         <ul className="se-cardio">
-          {CARDIO_ACTIVITIES.map((activity) => {
+          {cardioList.map((activity) => {
             const own = ownCardio(activity.key);
             const minutes = own ? own.minutes : cardioMinutes(activity);
             const forComplement = minutesFor(leftComplement, activity.met, weightKg);
@@ -468,6 +584,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
                 <div className="se-cardio-head">
                   <div>
                     <strong>{activity.label}</strong>
+                    {activity === advised && <em className="se-advised">Conseillé aujourd'hui</em>}
                     <span>{activity.hint}</span>
                   </div>
                   {!own && (
@@ -513,7 +630,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
           <h3 id="se-plan-title">Objectif par semaine</h3>
         </div>
         <div className="db-metrics se-choices" role="radiogroup" aria-label="Kilos à perdre par semaine">
-          {WEEKLY_GOALS.map((kg) => (
+          {goals.map((kg) => (
             <button
               key={kg}
               type="button"
