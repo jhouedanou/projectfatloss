@@ -135,9 +135,12 @@ export const CIRCUITS = [
   },
 ];
 
+const BIKE = "Vélo d'appartement";
+
 /**
  * Circuits en plus, sans jour fixe : on les choisit dans l'onglet Séance à la
- * place du circuit du jour. Tout aux haltères, debout.
+ * place du circuit du jour. Aux haltères, debout ; le dernier mêle vélo,
+ * cardio sans sauts et musculation.
  */
 export const EXTRA_CIRCUITS = [
   {
@@ -169,6 +172,22 @@ export const EXTRA_CIRCUITS = [
       reps('back', 'Rowing penché, fesses au mur', 'Haltères 2 × 15 kg', 'Fesses contre le mur, buste penché, dos plat, tirez les haltères vers les hanches.'),
     ],
   },
+  {
+    // Par tour : 4 min de vélo en deux blocs, 1 exercice de cardio, 4 de muscu.
+    // 3 tours, pause de 5 s : environ 27 min.
+    name: 'Vélo, cardio et muscu',
+    focus: 'Vélo, cardio sans sauts, tout le corps',
+    rounds: 3,
+    exercises: [
+      timed('cardio', BIKE, BIKE, 'Rythme soutenu : vous pouvez parler, pas chanter. Gardez le vélo à côté des haltères.', 120),
+      reps('legs', 'Squat gobelet', 'Haltère 15 kg', 'Haltère contre la poitrine, descendez buste droit, coudes entre les genoux.'),
+      reps('back', 'Rowing haltères penché', 'Haltères 2 × 15 kg', 'Buste penché, dos plat, tirez les deux haltères vers les hanches.'),
+      timed('cardio', 'Boxe avec haltères', 'Haltères 2 × 5 kg', 'Directs devant vous, rapides, pieds au sol, ventre serré.'),
+      timed('cardio', BIKE, BIKE, 'Un peu plus vite que le premier bloc, sans être à bout de souffle.', 120),
+      reps('chest', 'Développé couché haltères', 'Haltères 2 × 15 kg', 'Sur le banc, descendez les haltères au niveau de la poitrine.'),
+      reps('shoulders', 'Presse alternée aux haltères', 'Haltères 2 × 10 kg', 'Haltères aux épaules, poussez un bras au-dessus de la tête, puis l\'autre, sans pencher le buste.'),
+    ],
+  },
 ];
 
 /**
@@ -182,6 +201,8 @@ export function lightCircuit(circuit) {
     exercises: circuit.exercises.map((exercise) => {
       const withBar = exercise.load === BAR;
       const single = /^Haltère \d/.test(exercise.load);
+      // Sans charge à alléger (vélo) : l'exercice ne change pas.
+      if (!withBar && !/^Haltères? /.test(exercise.load)) return exercise;
       return {
         ...exercise,
         name: exercise.name.replace(' à la barre', ' aux haltères'),

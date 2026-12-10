@@ -313,8 +313,9 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             <p className="se-warmup">{WARMUP}</p>
 
             <ol className="se-list">
-              {circuit.exercises.map((exercise) => (
-                <li key={exercise.name}>
+              {circuit.exercises.map((exercise, index) => (
+                // Un même exercice peut revenir dans un tour (vélo) : l'index distingue.
+                <li key={`${index}-${exercise.name}`}>
                   <img
                     className="se-ex-illu"
                     src={getAssetPath(`/illustrations/${exercise.illustration}.webp`)}
