@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bike, Check, CircleAlert, CirclePlay, Gauge, Pause, Play, RotateCcw, Timer, Volume2 } from 'lucide-react';
+import { Check, CircleAlert, CirclePlay, Gauge, HeartPulse, Minus, Pause, Play, Plus, RotateCcw, Timer, Volume2 } from 'lucide-react';
 import { INTENSITY_LEVELS, INTENSITY_MODES, getIntensityMode, resolveIntensity, roundsFor, setIntensityMode } from '../services/Intensity';
 import {
   ALL_CIRCUITS, ILLUSTRATIONS, LIGHT_KG, REST_CHOICES, WARMUP,
@@ -8,8 +8,8 @@ import {
 import { getAssetPath } from '../utils/paths';
 import GuidedSession, { loadSpeed, speedLabel } from './GuidedSession';
 import {
-  BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
-  activityKcal, circuitMinutes, circuitSeconds, dayPlan,
+  BIKE_CHOICES, BIKE_MET, CARDIO_ACTIVITIES, CIRCUIT_MET, KIND_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
+  activityKcal, circuitMinutes, circuitSeconds, dailyDeficit, dayPlan, minutesFor,
 } from '../services/Plan';
 import { dayKey } from '../services/FitMetrics';
 import { addOwnSession, getWeeklyGoalKg, removeFitSession, setWeeklyGoalKg } from '../services/FitStore';
@@ -31,17 +31,22 @@ const fmt = (value, decimals = 0) =>
   Number(value).toLocaleString('fr-FR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 const clock = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 const kgLabel = (kg) => `${fmt(kg, kg % 1 ? 1 : 0)} kg`;
+/** « 52 min », « 2 h 05 » */
+const duration = (minutes) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`);
+const CARDIO_STEP = 5;
+const CARDIO_MAX = 180;
+const CARDIO_EXTRA = 15;
 
 /** Recherche YouTube d'une vidéo de démonstration (comme l'ancien bouton « Tutoriel »). */
 const tutorialUrl = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`exercice ${name} tutoriel`)}`;
 
-/** Avancement de la séance du jour, gardé sur l'appareil : tours faits, chrono, vélo choisi. */
+/** Avancement de la séance du jour, gardé sur l'appareil : tours faits, chrono, complément visé, minutes du cardio. */
 function loadProgress(day) {
   try {
     const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
     if (saved.day === day) return saved;
   } catch { /* stockage indisponible */ }
-  return { day, rounds: 0, elapsed: 0, startedAt: null, bikeMinutes: null };
+  return { day, rounds: 0, elapsed: 0, startedAt: null, bikeMinutes: null, cardioMinutes: {} };
 }
 
 /**
@@ -105,21 +110,34 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   }, [running]);
 
   const circuitId = `app-circuit-${today}`;
-  const bikeId = `app-bike-${today}`;
   const todaySessions = sessions.filter((s) => dayKey(new Date(s.startMs)) === today);
   const circuitDone = todaySessions.some((s) => String(s.id) === circuitId);
-  const ownBike = todaySessions.find((s) => String(s.id) === bikeId);
-  // Vélo du jour venu d'ailleurs (Strava, Holofit, Health Connect…).
-  const otherBikeMinutes = todaySessions
-    .filter((s) => s.kind === 'bike' && String(s.id) !== bikeId)
-    .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
-  const bikeDone = !!ownBike || otherBikeMinutes > 0;
+
+  // ── Cardio pour compléter ──
+  // Séance cochée ici : `app-cardio-<activité>-<jour>` (`app-bike-<jour>` avant).
+  const cardioId = (key) => `app-cardio-${key}-${today}`;
+  const ownCardio = (key) => todaySessions.find((s) => String(s.id) === cardioId(key) || (key === 'bike' && String(s.id) === `app-bike-${today}`));
+  const ownIds = new Set(CARDIO_ACTIVITIES.map((a) => ownCardio(a.key)).filter(Boolean).map((s) => String(s.id)));
+  // Séances du jour venues d'ailleurs (Strava, Holofit, Health Connect…), hors musculation.
+  const outside = todaySessions.filter((s) => s.kind !== 'strength' && !String(s.id).startsWith('app-'));
+  const sessionKcal = (s) => (Number(s.kcal) > 0 ? Number(s.kcal) : activityKcal(KIND_MET[s.kind] || KIND_MET.other, Number(s.minutes) || 0, weightKg));
+  const cardioDone = [...todaySessions.filter((s) => ownIds.has(String(s.id))), ...outside];
+  const cardioDoneKcal = cardioDone.reduce((sum, s) => sum + sessionKcal(s), 0);
+  // Complément visé : des minutes de vélo, réglées d'office par l'intensité.
   const chosenBike = progress.bikeMinutes ?? intensity.bikeMinutes;
-  const bikeMinutes = ownBike ? ownBike.minutes : otherBikeMinutes || chosenBike;
+  const targetKcal = activityKcal(BIKE_MET, chosenBike, weightKg);
 
   const plannedMinutes = circuit ? circuitMinutes(circuit, stationRest) : 0;
   const doneMinutes = circuitDone ? todaySessions.find((s) => String(s.id) === circuitId).minutes : plannedMinutes;
-  const plan = dayPlan({ kgPerWeek: goalKg, weightKg, circuitMin: doneMinutes, bikeMin: bikeMinutes, circuitMet: circuit?.light ? LIGHT_CIRCUIT_MET : CIRCUIT_MET });
+  const circuitMet = circuit?.light ? LIGHT_CIRCUIT_MET : CIRCUIT_MET;
+  const plan = dayPlan({
+    kgPerWeek: goalKg, weightKg, circuitMin: doneMinutes, circuitMet,
+    // Rien de fait : on compte le complément visé ; sinon ce qui est fait.
+    cardioKcal: cardioDone.length ? cardioDoneKcal : targetKcal,
+  });
+  // Ce qui reste après les séances cochées : complément, et tout le déficit.
+  const leftComplement = Math.max(0, targetKcal - cardioDoneKcal);
+  const leftDeficit = Math.max(0, dailyDeficit(goalKg) - activityKcal(circuitMet, doneMinutes, weightKg) - cardioDoneKcal);
 
   const record = (session) => {
     addOwnSession(session);
@@ -155,21 +173,38 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
     onChange();
   };
 
-  const toggleBike = () => {
-    if (ownBike) return undo(bikeId);
+  /** Minutes proposées pour une activité : celles réglées à la main, sinon le complément restant. */
+  const cardioMinutes = (activity) => {
+    const chosen = progress.cardioMinutes?.[activity.key];
+    if (chosen) return chosen;
+    // Complément déjà atteint : une courte séance en plus, au choix.
+    const needed = minutesFor(leftComplement, activity.met, weightKg) || CARDIO_EXTRA;
+    return Math.min(CARDIO_MAX, needed);
+  };
+
+  const stepCardio = (activity, delta) => {
+    const minutes = Math.min(CARDIO_MAX, Math.max(1, cardioMinutes(activity) + delta));
+    save({ cardioMinutes: { ...(progress.cardioMinutes || {}), [activity.key]: minutes } });
+  };
+
+  const toggleCardio = (activity) => {
+    const own = ownCardio(activity.key);
+    if (own) return undo(own.id);
+    const minutes = cardioMinutes(activity);
     const endMs = Date.now();
     return record({
-      id: bikeId,
-      kind: 'bike',
-      label: 'Vélo',
-      title: 'Vélo',
+      id: cardioId(activity.key),
+      kind: activity.kind,
+      label: activity.label,
+      title: activity.label,
       app: 'Project Fat Loss',
-      startMs: endMs - chosenBike * 60000,
+      startMs: endMs - minutes * 60000,
       endMs,
-      minutes: chosenBike,
-      kcal: activityKcal(BIKE_MET, chosenBike, weightKg),
+      minutes,
+      kcal: activityKcal(activity.met, minutes, weightKg),
       km: null,
       source: 'app',
+      hcType: activity.hcType,
     });
   };
 
@@ -191,7 +226,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
         </div>
         <p className="se-int-reason">{intensity.reason}</p>
         <p className="se-int-effect">
-          {circuit ? `${circuit.rounds} tours` : 'Pas de circuit'} · vélo {intensity.bikeMinutes} min · pause {intensity.stationRest} s
+          {circuit ? `${circuit.rounds} tours` : 'Pas de circuit'} · cardio {intensity.bikeMinutes} min · pause {intensity.stationRest} s
           {intensity.lightLoads ? ` · haltères de ${LIGHT_KG} kg` : ' · charges normales'}
         </p>
         <div className="db-metrics se-choices" role="radiogroup" aria-label="Intensité">
@@ -221,7 +256,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
         </div>
 
         {!circuit ? (
-          <p className="se-rest">Jour de repos pour les muscles. Seul le vélo est au programme, plus bas.</p>
+          <p className="se-rest">Jour de repos pour les muscles. Seul le cardio est au programme, plus bas.</p>
         ) : (
           <>
             {!circuitDone && (
@@ -392,39 +427,84 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
         />
       )}
 
-      {/* ── Vélo pour compléter ─────────────────────────────────── */}
+      {/* ── Cardio pour compléter ───────────────────────────────── */}
       <section className="db-card se-bike" aria-labelledby="se-bike-title">
         <div className="db-card-head">
-          <h3 id="se-bike-title"><Bike size={17} aria-hidden="true" /> Vélo pour compléter</h3>
+          <h3 id="se-bike-title"><HeartPulse size={17} aria-hidden="true" /> Cardio pour compléter</h3>
+          <span className="db-card-note">{leftComplement > 0 ? `reste environ ${fmt(leftComplement)} kcal` : 'Complément atteint'}</span>
         </div>
-        {otherBikeMinutes > 0 ? (
-          <p className="se-done"><Check size={18} strokeWidth={3} aria-hidden="true" /><span>{otherBikeMinutes} min de vélo déjà enregistrées aujourd'hui.</span></p>
-        ) : (
-          <>
-            <div className="db-metrics se-choices" role="radiogroup" aria-label="Minutes de vélo">
-              {BIKE_CHOICES.map((minutes) => (
-                <button
-                  key={minutes}
-                  type="button"
-                  role="radio"
-                  aria-checked={minutes === bikeMinutes}
-                  className={`db-metric${minutes === bikeMinutes ? ' active' : ''}`}
-                  disabled={!!ownBike}
-                  onClick={() => save({ bikeMinutes: minutes })}
-                >
-                  {minutes} min
-                </button>
-              ))}
-            </div>
-            <button type="button" className={`se-check${bikeDone ? ' done' : ''}`} role="checkbox" aria-checked={bikeDone} onClick={toggleBike}>
-              <span className="se-box">{bikeDone && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
-              <span>
-                {bikeDone ? `Vélo fait : ${bikeMinutes} min` : `J'ai fait ${bikeMinutes} min de vélo`}
-                <small> · environ {fmt(plan.bikeKcal)} kcal</small>
-              </span>
+        <p className="se-or se-cardio-label" id="se-target-label">Complément visé, en minutes de vélo (environ {fmt(targetKcal)} kcal)</p>
+        <div className="db-metrics se-choices" role="radiogroup" aria-labelledby="se-target-label">
+          {BIKE_CHOICES.map((minutes) => (
+            <button
+              key={minutes}
+              type="button"
+              role="radio"
+              aria-checked={minutes === chosenBike}
+              className={`db-metric${minutes === chosenBike ? ' active' : ''}`}
+              onClick={() => save({ bikeMinutes: minutes })}
+            >
+              {minutes} min
             </button>
-          </>
+          ))}
+        </div>
+        {outside.length > 0 && (
+          <p className="se-done">
+            <Check size={18} strokeWidth={3} aria-hidden="true" />
+            <span>
+              Déjà enregistré ailleurs aujourd'hui : {outside.map((s) => `${s.label || s.title} ${s.minutes} min`).join(', ')} (environ {fmt(outside.reduce((sum, s) => sum + sessionKcal(s), 0))} kcal).
+            </span>
+          </p>
         )}
+        <p className="se-or">Choisissez une ou plusieurs activités. Les minutes se recalculent à chaque case cochée.</p>
+        <ul className="se-cardio">
+          {CARDIO_ACTIVITIES.map((activity) => {
+            const own = ownCardio(activity.key);
+            const minutes = own ? own.minutes : cardioMinutes(activity);
+            const forComplement = minutesFor(leftComplement, activity.met, weightKg);
+            const forDeficit = minutesFor(leftDeficit, activity.met, weightKg);
+            return (
+              <li key={activity.key} className={own ? 'done' : ''}>
+                <div className="se-cardio-head">
+                  <div>
+                    <strong>{activity.label}</strong>
+                    <span>{activity.hint}</span>
+                  </div>
+                  {!own && (
+                    <div className="se-cardio-need">
+                      <strong>{forComplement ? duration(forComplement) : '—'}</strong>
+                      <span>{forComplement ? 'pour le complément' : 'complément atteint'}</span>
+                    </div>
+                  )}
+                </div>
+                {!own && (
+                  <p className="se-cardio-all">
+                    {forDeficit ? `Tout le déficit restant, sans rien retirer de l'assiette : ${duration(forDeficit)}` : 'Déficit du jour couvert.'}
+                  </p>
+                )}
+                <div className="se-cardio-act">
+                  {!own && (
+                    <div className="se-stepper" role="group" aria-label={`Minutes de ${activity.label}`}>
+                      <button type="button" onClick={() => stepCardio(activity, -CARDIO_STEP)} disabled={minutes <= CARDIO_STEP} aria-label={`5 minutes de moins de ${activity.label}`}><Minus size={18} aria-hidden="true" /></button>
+                      <span aria-live="polite">{minutes} min</span>
+                      <button type="button" onClick={() => stepCardio(activity, CARDIO_STEP)} disabled={minutes >= CARDIO_MAX} aria-label={`5 minutes de plus de ${activity.label}`}><Plus size={18} aria-hidden="true" /></button>
+                    </div>
+                  )}
+                  <button type="button" className={`se-check${own ? ' done' : ''}`} role="checkbox" aria-checked={!!own} onClick={() => toggleCardio(activity)}>
+                    <span className="se-box">{own && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
+                    <span>
+                      {own ? `Fait : ${own.minutes} min` : 'Fait'}
+                      <small> · environ {fmt(own ? sessionKcal(own) : activityKcal(activity.met, minutes, weightKg))} kcal</small>
+                    </span>
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="db-caption">
+          Estimations prudentes pour {fmt(weightKg, 1)} kg, effort modéré. La boxe VR est estimée d'après une étude sur une autre app de boxe en réalité virtuelle.
+        </p>
       </section>
 
       {/* ── Le calcul du jour ───────────────────────────────────── */}
@@ -452,7 +532,11 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
           <tbody>
             <tr><th scope="row">Déficit à tenir chaque jour</th><td>{fmt(plan.deficit)} kcal</td></tr>
             <tr><th scope="row">Circuit ({doneMinutes} min)</th><td>− {fmt(plan.circuitKcal)} kcal</td></tr>
-            <tr><th scope="row">Vélo ({bikeMinutes} min)</th><td>− {fmt(plan.bikeKcal)} kcal</td></tr>
+            {cardioDone.length ? cardioDone.map((session) => (
+              <tr key={session.id}><th scope="row">{session.label || session.title} ({session.minutes} min)</th><td>− {fmt(sessionKcal(session))} kcal</td></tr>
+            )) : (
+              <tr><th scope="row">Cardio visé ({chosenBike} min de vélo)</th><td>− {fmt(plan.cardioKcal)} kcal</td></tr>
+            )}
             <tr className="se-math-total"><th scope="row">Reste à retirer de l'assiette</th><td>{fmt(plan.foodKcal)} kcal</td></tr>
           </tbody>
         </table>

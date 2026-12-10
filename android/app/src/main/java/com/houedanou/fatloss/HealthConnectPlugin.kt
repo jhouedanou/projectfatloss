@@ -313,7 +313,8 @@ class HealthConnectPlugin : Plugin() {
 
     /**
      * Séance : type « strength » (musculation), « hiit » (circuit / finisher
-     * intense), « bike » (vélo d'appartement) ou « walk » (marche), avec ses
+     * intense), « bike » (vélo d'appartement), « walk » (marche), « boxing »
+     * (boxe VR), « rowing » (rameur) ou « elliptical » (elliptique), avec ses
      * calories actives et sa distance éventuelles.
      */
     @PluginMethod
@@ -329,6 +330,9 @@ class HealthConnectPlugin : Plugin() {
             "bike" -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
             "hiit" -> ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING
             "walk" -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+            "boxing" -> ExerciseSessionRecord.EXERCISE_TYPE_BOXING
+            "rowing" -> ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE
+            "elliptical" -> ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL
             else -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
         }
         val calories = call.getDouble("calories")

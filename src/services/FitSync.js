@@ -40,6 +40,7 @@ const HC_TYPES = {
   8: ['bike', 'Vélo'],
   9: ['bike', "Vélo d'appartement"],
   10: ['strength', 'Boot camp'],
+  11: ['other', 'Boxe'],
   13: ['strength', 'Gymnastique'],
   36: ['strength', 'Circuit intense'],
   70: ['strength', 'Musculation'],
@@ -319,9 +320,9 @@ export async function sendWeightToHealth(record) {
 
 /**
  * APK : écrit dans Health Connect une séance faite dans l'app (circuit ou
- * vélo), si l'accès est déjà donné. Ne demande jamais d'autorisation. L'import
+ * cardio), si l'accès est déjà donné. Ne demande jamais d'autorisation. L'import
  * ignore ensuite les séances écrites par l'app : pas de doublon.
- * @param {{ id, kind, title, startMs, endMs, kcal }} session
+ * @param {{ id, kind, title, startMs, endMs, kcal, hcType? }} session - hcType : bike, boxing, hiit, rowing, elliptical, walk
  */
 export async function sendSessionToHealth(session) {
   if (!isHealthConnectApp() || !session) return;
@@ -329,7 +330,7 @@ export async function sendSessionToHealth(session) {
     if (!await ensureHealthAccess(['WRITE_EXERCISE', 'WRITE_ACTIVE_CALORIES_BURNED'], { prompt: false })) return;
     await HealthConnect.writeExercise({
       clientId: String(session.id),
-      type: session.kind === 'bike' ? 'bike' : 'hiit',
+      type: session.hcType || (session.kind === 'bike' ? 'bike' : 'hiit'),
       title: session.title,
       startMs: session.startMs,
       endMs: session.endMs,
