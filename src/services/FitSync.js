@@ -112,7 +112,24 @@ const HC_READ = [
   'READ_WEIGHT',
 ];
 
-async function importFromHealthConnect({ prompt, days, sessionsFromMs }) {
+/**
+ * Lecture Health Connect. Health Connect peut refuser une lecture alors que
+ * l'accès semble donné (autorisation retirée entre-temps, par exemple) :
+ * après un clic, l'accès est alors redemandé, puis la lecture refaite une fois.
+ */
+async function importFromHealthConnect(options) {
+  try {
+    return await readHealthConnect(options);
+  } catch (error) {
+    const permission = error?.code === 'PERMISSION' || /Autorisation Health Connect manquante/i.test(error?.message || '');
+    // Lecture hors premier plan : redemander l'accès n'y change rien.
+    if (!options.prompt || !permission || /background|foreground/i.test(error?.message || '')) throw error;
+    await HealthConnect.requestAccess();
+    return readHealthConnect(options);
+  }
+}
+
+async function readHealthConnect({ prompt, days, sessionsFromMs }) {
   if (!await ensureHealthAccess(HC_READ, { prompt })) return null;
   const now = Date.now();
 
