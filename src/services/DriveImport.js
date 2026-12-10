@@ -30,6 +30,7 @@
  * L'API Google Drive doit être activée sur le projet Google Cloud.
  */
 
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import GoogleFitService, { GOOGLE_CLIENT_ID } from './GoogleFitService';
 import { mergeFitSessions, setFitMeta } from './FitStore';
 
@@ -225,14 +226,39 @@ async function getDriveToken() {
   });
 }
 
+// Adresse du site (public/CNAME). La clé API Google n'accepte que les
+// demandes venues de ce site (restriction « Sites web »).
+const SITE_URL = import.meta.env.VITE_SITE_URL || 'https://exercise.houedanou.com/';
+
+/**
+ * Requête GET. Dans l'APK, la page est servie depuis https://localhost, que
+ * la clé refuse : la requête passe alors par le réseau natif d'Android, avec
+ * l'adresse du site comme origine, comme si elle venait du site.
+ * @returns {Promise<{ ok: boolean, status: number, text: string }>}
+ */
+async function httpGet(url, headers) {
+  if (!Capacitor.isNativePlatform()) {
+    const response = await fetch(url, { headers });
+    return { ok: response.ok, status: response.status, text: await response.text() };
+  }
+  const response = await CapacitorHttp.get({
+    url,
+    headers: { ...headers, Referer: SITE_URL },
+    responseType: 'text',
+  });
+  const { data } = response;
+  const text = typeof data === 'string' ? data : JSON.stringify(data ?? '');
+  return { ok: response.status >= 200 && response.status < 300, status: response.status, text };
+}
+
 async function driveFetch(path, params = {}, { text = false, apiKey = null } = {}) {
   const headers = {};
   const query = new URLSearchParams(params);
   if (apiKey) query.set('key', apiKey);
   else headers.Authorization = `Bearer ${await getDriveToken()}`;
-  const response = await fetch(`${DRIVE_API}/${path}?${query.toString()}`, { headers });
+  const response = await httpGet(`${DRIVE_API}/${path}?${query.toString()}`, headers);
   if (!response.ok) {
-    const body = await response.text();
+    const body = response.text;
     let message = `Erreur HTTP ${response.status}`;
     let reason = '';
     try {
@@ -252,13 +278,15 @@ async function driveFetch(path, params = {}, { text = false, apiKey = null } = {
       message = "la clé API Google est limitée à d'autres applications. Dans Google Cloud → Identifiants → la clé, choisissez la restriction « Sites web » (ou aucune).";
     } else if (/API_KEY_SERVICE_BLOCKED|requests to this api .* are blocked/i.test(raw)) {
       message = "la clé API Google n'autorise pas l'API Drive. Dans Google Cloud → Identifiants → la clé, ajoutez « Google Drive API » aux API autorisées.";
+    } else if (apiKey && /ACCESS_DENIED|Permission denied on the service/i.test(raw)) {
+      message = "la clé API Google refuse les demandes venues de cette adresse. Dans Google Cloud → Identifiants → la clé, vérifiez les sites autorisés (exercise.houedanou.com) et que « Google Drive API » est autorisée.";
     } else if (apiKey && (response.status === 404 || response.status === 403)) {
       message = 'dossier ou fichier non lisible avec la clé. Vérifiez le lien, et que le dossier est partagé avec « Tous les utilisateurs disposant du lien ».';
     }
     const detail = reason ? ` [${reason}]` : '';
     throw new Error(`Google Drive (${response.status}) : ${message}${detail}`);
   }
-  return text ? response.text() : response.json();
+  return text ? response.text : JSON.parse(response.text);
 }
 
 async function listFiles(q, apiKey = null) {
