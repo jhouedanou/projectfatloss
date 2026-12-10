@@ -234,15 +234,29 @@ async function driveFetch(path, params = {}, { text = false, apiKey = null } = {
   if (!response.ok) {
     const body = await response.text();
     let message = `Erreur HTTP ${response.status}`;
-    try { message = JSON.parse(body)?.error?.message || message; } catch { /* corps non JSON */ }
-    if (response.status === 403 && /has not been used|is disabled/i.test(message)) {
+    let reason = '';
+    try {
+      const error = JSON.parse(body)?.error || {};
+      message = error.message || message;
+      // Cause précise donnée par Google (ex. API_KEY_HTTP_REFERRER_BLOCKED).
+      reason = (error.details || []).find((d) => d?.reason)?.reason || error.errors?.[0]?.reason || '';
+    } catch { /* corps non JSON */ }
+    const raw = `${message} ${reason}`;
+    if (/has not been used|is disabled|SERVICE_DISABLED|accessNotConfigured/i.test(raw)) {
       message = "l'API Google Drive n'est pas activée sur le projet Google Cloud de la clé. Activez-la dans la console Google Cloud.";
-    } else if (/API key not valid|API_KEY_INVALID/i.test(message)) {
+    } else if (/API key not valid|API_KEY_INVALID/i.test(raw)) {
       message = 'la clé API Google est invalide.';
-    } else if (apiKey && response.status === 404) {
-      message = 'dossier introuvable. Vérifiez le lien, et que le dossier est partagé avec « Tous les utilisateurs disposant du lien ».';
+    } else if (/referer|REFERRER_BLOCKED/i.test(raw)) {
+      message = "la clé API Google n'accepte pas cette adresse (restriction « Sites web »). Dans Google Cloud → Identifiants → la clé, ajoutez l'adresse du site, et https://localhost/* pour l'application Android, ou retirez la restriction.";
+    } else if (/android client application|ANDROID_APP_BLOCKED|ios client application|IP_ADDRESS_BLOCKED|ip address/i.test(raw)) {
+      message = "la clé API Google est limitée à d'autres applications. Dans Google Cloud → Identifiants → la clé, choisissez la restriction « Sites web » (ou aucune).";
+    } else if (/API_KEY_SERVICE_BLOCKED|requests to this api .* are blocked/i.test(raw)) {
+      message = "la clé API Google n'autorise pas l'API Drive. Dans Google Cloud → Identifiants → la clé, ajoutez « Google Drive API » aux API autorisées.";
+    } else if (apiKey && (response.status === 404 || response.status === 403)) {
+      message = 'dossier ou fichier non lisible avec la clé. Vérifiez le lien, et que le dossier est partagé avec « Tous les utilisateurs disposant du lien ».';
     }
-    throw new Error(`Google Drive (${response.status}) : ${message}`);
+    const detail = reason ? ` [${reason}]` : '';
+    throw new Error(`Google Drive (${response.status}) : ${message}${detail}`);
   }
   return text ? response.text() : response.json();
 }

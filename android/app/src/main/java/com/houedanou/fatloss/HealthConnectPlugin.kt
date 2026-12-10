@@ -93,7 +93,10 @@ class HealthConnectPlugin : Plugin() {
             try {
                 call.resolve(block())
             } catch (error: SecurityException) {
-                call.reject("Autorisation Health Connect manquante.", "PERMISSION", error)
+                // Le détail dit si c'est une autorisation absente ou une lecture
+                // hors premier plan (Health Connect refuse alors aussi).
+                val detail = error.message?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                call.reject("Autorisation Health Connect manquante.$detail", "PERMISSION", error)
             } catch (error: Exception) {
                 call.reject(error.message ?: "Erreur Health Connect", "HEALTH_CONNECT", error)
             }

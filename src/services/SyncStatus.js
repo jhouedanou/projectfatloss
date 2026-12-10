@@ -25,6 +25,13 @@ export function recordSource(key, { ok, message = '' }) {
 
 // Messages techniques → cause et action, en français.
 const EXPLANATIONS = [
+  // Erreurs Google Drive : DriveImport donne déjà la cause et l'action.
+  [/^Google Drive \(/, null],
+  // Health Connect : lecture refusée alors que l'accès semblait donné.
+  [/Health Connect.*(background|foreground)/i,
+    "Health Connect refuse la lecture quand l'application n'est pas à l'écran. Gardez l'application ouverte, puis appuyez sur « Lire »."],
+  [/Autorisation Health Connect manquante/i,
+    "Health Connect refuse la lecture. Ouvrez Health Connect → Autorisations des applis → Project Fat Loss, cochez « Tout autoriser », puis appuyez sur « Lire »."],
   [/disallowed OAuth scope/i,
     "Google Health refuse cette connexion : le jeton porte une autorisation qu'il n'accepte pas. Réessayez. Si l'erreur revient, vérifiez dans Google Cloud, page « Data Access », que les deux autorisations Google Health sont ajoutées."],
   [/popup_closed|popup_failed_to_open|access_denied|user_cancel/i,
@@ -43,7 +50,7 @@ const EXPLANATIONS = [
 export function explainError(error) {
   const raw = String(error?.message || error || '').trim();
   const hit = EXPLANATIONS.find(([pattern]) => pattern.test(raw));
-  if (hit) return hit[1];
+  if (hit) return hit[1] ?? raw;
   return raw || 'La lecture a échoué, sans autre précision. Réessayez.';
 }
 
