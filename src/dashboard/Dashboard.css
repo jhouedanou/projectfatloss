@@ -822,9 +822,8 @@
   font: 700 0.8125rem var(--font-text);
   color: var(--label-2);
 }
-.se-ex-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.se-ex-name { font-weight: 600; font-size: 1.0625rem; }
-.se-ex-count { flex-shrink: 0; font: 700 1.0625rem var(--font-text); font-variant-numeric: tabular-nums; }
+.se-ex-name { font-weight: 600; font-size: 0.9375rem; }
+.se-ex-count { flex-shrink: 0; font: 700 0.9375rem var(--font-text); font-variant-numeric: tabular-nums; }
 .se-ex-load {
   display: inline-block;
   margin: 4px 0 2px;
@@ -942,7 +941,7 @@
 .db-btn.primary:active { background: #a81f17; }
 
 /* ── Fiche d'un exercice : illustration, consigne, vidéo ─────────── */
-.se-list li { display: flex; gap: 12px; padding: 12px 0; }
+.se-list li { display: block; padding: 0; border-top: 1px solid var(--sep-op); }
 .se-list li::before { display: none; }
 .se-ex-illu { width: 72px; height: 72px; flex-shrink: 0; border-radius: var(--r); object-fit: cover; background: var(--illustration-surface); }
 .se-ex-copy { flex: 1; min-width: 0; }
@@ -1079,5 +1078,64 @@
 .se-day-copy p { margin: 4px 0 0; color: var(--label); }
 .se-day-copy .se-day-why { margin-top: 2px; color: var(--label-2); }
 .se-wake { min-height: 44px; padding: 6px 10px; border: 1px solid var(--sep-op); border-radius: var(--r); background: var(--surface-2); color: var(--label); font: inherit; font-variant-numeric: tabular-nums; }
-.se-tips { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.8125rem; color: var(--label-2); }
+.se-tips { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.8125rem; color: var(--label-2); }
 .se-advised { align-self: flex-start; margin: 2px 0; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); font-style: normal; font-size: 0.75rem; font-weight: 600; color: var(--ok); }
+
+/* ── Replis de l'onglet Séance (details / summary) ───────────────── */
+.se-fold { margin: 12px 0 0; border-top: 1px solid var(--sep-op); }
+.se-fold > summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 32px 8px 0;
+  position: relative;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--label);
+}
+.se-fold > summary::-webkit-details-marker { display: none; }
+.se-fold > summary::after {
+  content: '';
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--label-2);
+  border-bottom: 2px solid var(--label-2);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform .15s ease;
+}
+.se-fold[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
+.se-fold > summary small { font-size: 0.8125rem; font-weight: 400; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-fold > summary:focus-visible, .se-ex > summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; border-radius: 6px; }
+.se-fold-body { padding: 4px 0 8px; }
+.se-option-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 0.8125rem; font-weight: 600; color: var(--label); }
+.se-fold-body .se-choices { margin-bottom: 8px; }
+
+/* Exercice replié : une ligne (nom, répétitions, charge) ; la fiche s'ouvre au toucher. */
+.se-ex > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.se-ex > summary::-webkit-details-marker { display: none; }
+.se-ex > summary .se-ex-load { grid-column: 1 / -1; justify-self: start; margin: 0; }
+.se-ex-card { display: flex; gap: 12px; padding: 0 0 12px; }
+
+/* Repos : lever puis trois heures, sur une ligne. */
+.se-sleep-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.se-sleep-wake { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; color: var(--label-2); }
+.se-sleep-times { flex: 1 1 240px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.se-sleep-times div { padding: 8px 10px; border-radius: var(--r); background: var(--surface-2); }
+.se-sleep-times dt { font-size: 0.75rem; color: var(--label-2); }
+.se-sleep-times dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--label); }
