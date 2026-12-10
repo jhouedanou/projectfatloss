@@ -898,6 +898,25 @@
 }
 .se-check small { font-weight: 400; font-size: 0.8125rem; color: var(--label-2); }
 .se-check.done { background: var(--ok-soft); border-color: var(--ok); }
+/* Cardio pour compléter : une ligne par activité */
+.se-cardio-label { margin-top: 0; }
+.se-cardio { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+@media (min-width: 900px) { .se-cardio { grid-template-columns: 1fr 1fr; } }
+.se-cardio li { padding: 12px; border: 1px solid var(--sep); border-radius: var(--r); display: flex; flex-direction: column; gap: 8px; }
+.se-cardio li.done { border-color: var(--ok); }
+.se-cardio-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.se-cardio-head > div { display: flex; flex-direction: column; min-width: 0; }
+.se-cardio-head span { font-size: 0.8125rem; color: var(--label-2); }
+.se-cardio-need { align-items: flex-end; text-align: right; flex-shrink: 0; }
+.se-cardio-need strong { font-size: 1.375rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.se-cardio-all { margin: 0; font-size: 0.8125rem; color: var(--label-2); }
+.se-cardio-act { display: flex; gap: 8px; align-items: stretch; }
+.se-cardio-act .se-check { flex: 1; min-height: 48px; }
+.se-stepper { display: flex; align-items: center; border: 1px solid var(--sep); border-radius: var(--r); background: var(--surface-2); }
+.se-stepper button { width: 44px; min-height: 48px; border: none; background: transparent; color: var(--label); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: var(--r); }
+.se-stepper button:disabled { opacity: .35; cursor: default; }
+.se-stepper button:focus-visible { outline: 2px solid var(--info); outline-offset: -2px; }
+.se-stepper span { min-width: 56px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 0.875rem; }
 .se-box {
   display: flex;
   align-items: center;
