@@ -10,6 +10,24 @@ import {
 } from '../services/DeviceSurfaces';
 
 const VOICE_KEY = 'fit_guided_voice';
+const SPEED_KEY = 'fit_guided_speed';
+/** Vitesses des répétitions ; chaque toucher du bouton passe à la suivante. */
+export const SPEEDS = [1, 1.5, 2, 3, 4];
+/** À partir de cette vitesse, la voix ne suit plus : un bip par répétition. */
+const BEEP_ONLY_SPEED = 3;
+
+/** Vitesse des répétitions enregistrée (1 par défaut). */
+export function loadSpeed() {
+  try {
+    const saved = Number(localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** « 1,5x » */
+export const speedLabel = (speed) => `${String(speed).replace('.', ',')}x`;
 const NUMBERS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
   'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
 
@@ -91,6 +109,7 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
     try { return localStorage.getItem(VOICE_KEY) !== 'off'; } catch { return true; }
   });
   const [now, setNow] = useState(() => Date.now());
+  const [speed, setSpeed] = useState(loadSpeed);
 
   // Temps : durée déjà passée dans l'étape + temps depuis la dernière reprise.
   // Le calcul part des heures réelles : il reste juste après une mise en veille.
@@ -100,7 +119,10 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
   const finished = useRef(false);
 
   const baseStep = steps[stepIndex];
-  const step = extra ? { ...baseStep, seconds: baseStep.seconds + extra } : baseStep;
+  // Durée d'une étape : les répétitions suivent la vitesse choisie ; pauses,
+  // échauffement et exercices au temps gardent leur durée.
+  const stepDuration = (s, atSpeed) => (s.type === 'work' && s.exercise.reps ? s.seconds / atSpeed : s.seconds);
+  const step = { ...baseStep, seconds: stepDuration(baseStep, speed) + extra };
   const stepSeconds = timing.current.stepElapsed + (paused ? 0 : (now - timing.current.resumedAt) / 1000);
   const totalSeconds = Math.round(timing.current.total + stepSeconds);
   const remaining = Math.max(0, Math.ceil(step.seconds - stepSeconds));
@@ -167,7 +189,8 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
       // La première répétition est couverte par l'annonce du nom.
       if (rep > 1) {
         beep(audio.current);
-        say(NUMBERS[rep] || String(rep));
+        // Trop rapide pour la voix : le bip suffit.
+        if (speed < BEEP_ONLY_SPEED) say(NUMBERS[rep] || String(rep));
       }
     }
     if (step.type !== 'work' || !reps) {
@@ -236,6 +259,18 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
     setPaused(!paused);
   };
 
+  // Vitesse suivante. La part faite de l'exercice est gardée : à 6 sur 12, on
+  // reste à 6 et seul le rythme change.
+  const changeSpeed = () => {
+    const nextSpeed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    const done = Math.min(1, stepSeconds / step.seconds);
+    timing.current.stepElapsed = done * (stepDuration(baseStep, nextSpeed) + extra);
+    timing.current.resumedAt = Date.now();
+    setSpeed(nextSpeed);
+    setNow(Date.now());
+    try { localStorage.setItem(SPEED_KEY, String(nextSpeed)); } catch { /* stockage indisponible */ }
+  };
+
   const toggleVoice = () => {
     const on = !voice;
     setVoice(on);
@@ -273,6 +308,14 @@ export default function GuidedSession({ circuit, stationRest = STATION_REST, onF
           </strong>
           <span>{clock(totalSeconds)} depuis le début</span>
         </div>
+        <button
+          type="button"
+          className={`gs-speed${speed !== 1 ? ' on' : ''}`}
+          onClick={changeSpeed}
+          aria-label={`Vitesse des répétitions : ${speedLabel(speed)}. Toucher pour changer`}
+        >
+          {speedLabel(speed)}
+        </button>
         <button type="button" className="db-icon-btn" onClick={toggleVoice} aria-label={voice ? 'Couper la voix' : 'Activer la voix'} aria-pressed={voice}>
           {voice ? <Volume2 size={22} /> : <VolumeX size={22} />}
         </button>

@@ -6,7 +6,7 @@ import {
   circuitForDate, findCircuit, lightCircuit, roundRest,
 } from '../data/circuits';
 import { getAssetPath } from '../utils/paths';
-import GuidedSession from './GuidedSession';
+import GuidedSession, { loadSpeed, speedLabel } from './GuidedSession';
 import {
   BIKE_CHOICES, BIKE_MET, CIRCUIT_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL, WEEKLY_GOALS,
   activityKcal, circuitMinutes, circuitSeconds, dayPlan,
@@ -309,6 +309,10 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
               <button type="button" className="db-btn primary se-guided" onClick={() => setGuided(true)}>
                 <Volume2 size={18} aria-hidden="true" /> Lancer la séance guidée
               </button>
+            )}
+            {/* Vitesse réglée dans la séance guidée : l'estimation suppose 1x. */}
+            {!circuitDone && !guided && loadSpeed() !== 1 && (
+              <p className="se-or">Répétitions en {speedLabel(loadSpeed())} : séance plus courte que l'estimation.</p>
             )}
             {!circuitDone && <p className="se-or">Ou suivez la liste à votre rythme, avec les tours et le chrono :</p>}
 

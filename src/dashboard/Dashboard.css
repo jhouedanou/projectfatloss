@@ -955,6 +955,22 @@
 }
 .gs *, .gs *::before, .gs *::after { box-sizing: border-box; }
 .gs-top { display: flex; align-items: center; gap: 8px; }
+/* Vitesse des répétitions : « 1x », « 2x »… */
+.gs-speed {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--sep);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.gs-speed.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.gs-speed:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .gs-where { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 0.875rem; }
 .gs-where span { font-size: 0.8125rem; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .gs-progress { height: 4px; margin: 8px 0 0; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
