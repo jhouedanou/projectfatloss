@@ -46,6 +46,30 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Séance guidée : notification de l'écran verrouillé. Service de premier
+             plan pour que le minuteur continue téléphone verrouillé. -->
+        <service
+            android:name=".SessionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Minuteur de la séance de sport en cours" />
+        </service>
+
+        <!-- Widget du bureau : poids, graisse, activité et circuit du jour. -->
+        <receiver
+            android:name=".StatsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_stats_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stats_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -60,6 +84,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Notification de la séance guidée (écran verrouillé, capsule, Live Update). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- Health Connect (remplace Google Fit) : lecture des pas, séances, calories,
          distance et pesées ; écriture des séances, calories, distance, pesées et

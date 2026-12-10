@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugin de l'application (pas un paquet npm) : à enregistrer avant super.onCreate.
         registerPlugin(HealthConnectPlugin.class);
+        registerPlugin(DeviceSurfacesPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Le WebChromeClient de Capacitor referme aussitôt tout plein écran
