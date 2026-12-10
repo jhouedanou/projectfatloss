@@ -249,102 +249,71 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   };
 
 
-  return (
-    <>
-      {/* ── Programme du jour : deux séances, ou repos ──────────── */}
-      <section className="db-card db-wide se-week" aria-labelledby="se-week-title">
-        <div className="db-card-head">
-          <h3 id="se-week-title"><CalendarDays size={17} aria-hidden="true" /> Programme du jour : {weekday}</h3>
-          <span className="db-card-note">Lundi au samedi : 2 séances · dimanche : repos</span>
+  /** Une activité de cardio : stepper, minutes conseillées, « Fait ». */
+  const cardioItem = (activity) => {
+    const own = ownCardio(activity.key);
+    const minutes = own ? own.minutes : cardioMinutes(activity);
+    const forComplement = minutesFor(leftComplement, activity.met, weightKg);
+    const forDeficit = minutesFor(leftDeficit, activity.met, weightKg);
+    return (
+      <li key={activity.key} className={own ? 'done' : ''}>
+        <div className="se-cardio-head">
+          <div>
+            <strong>{activity.label}</strong>
+            {activity === advised && <em className="se-advised">Conseillé aujourd'hui</em>}
+            <span>{activity.hint}</span>
+          </div>
+          {!own && (
+            <div className="se-cardio-need">
+              <strong>{forComplement ? duration(forComplement) : '—'}</strong>
+              <span>{forComplement ? 'pour le complément' : 'complément atteint'}</span>
+            </div>
+          )}
         </div>
-        {program.rest ? (
-          <>
-            <p className="se-week-rest"><strong>{program.title}.</strong> {program.how}</p>
-            <p className="se-or">{program.why}</p>
-          </>
-        ) : (
-          <ol className="se-day">
-            <li className={circuitDone ? 'done' : ''}>
-              <span className="se-day-time">{schedule.first != null ? clockLabel(schedule.first) : 'Matin'}</span>
-              <div className="se-day-copy">
-                <strong>Séance 1 · {circuit ? `Circuit ${circuit.name}` : 'pas de circuit'}{circuitDone ? ' · fait' : ''}</strong>
-                <span>{circuit ? `${plannedMinutes} min, le matin. Détail plus bas.` : 'Repos pour les muscles.'}</span>
-              </div>
-            </li>
-            <li className={advisedDone ? 'done' : ''}>
-              <span className="se-day-time">{schedule.cardio != null ? clockLabel(schedule.cardio) : '—'}</span>
-              <div className="se-day-copy">
-                <strong>Séance 2 · {program.title}{advisedDone ? ' · fait' : ''}</strong>
-                <span>
-                  {advisedMinutes} min{program.games.length ? ` · ${program.games.join(' ou ')}` : ''}
-                </span>
-                <p>{program.how}</p>
-                <p className="se-day-why">{program.why}</p>
-                {program.bonus && <p className="se-day-why">{program.bonus}</p>}
-              </div>
-            </li>
-          </ol>
-        )}
-      </section>
-
-      {/* ── Repos et horaires ───────────────────────────────────── */}
-      <section className="db-card db-wide se-sleep" aria-labelledby="se-sleep-title">
-        <div className="db-card-head">
-          <h3 id="se-sleep-title"><Moon size={17} aria-hidden="true" /> Repos et horaires</h3>
-          <span className="db-card-note">8 h de sommeil visées</span>
-        </div>
-        <div className="se-option">
-          <label htmlFor="se-wake">Heure de lever</label>
-          <input
-            id="se-wake"
-            className="se-wake"
-            type="time"
-            step="900"
-            value={wake}
-            onChange={(event) => chooseWake(event.target.value)}
-          />
-        </div>
-        <table className="se-math">
-          <caption className="sr-only">Horaires conseillés pour un lever à {clockLabel(schedule.wake)}</caption>
-          <tbody>
-            {!program.rest && schedule.first != null && (
-              <tr><th scope="row">Séance 1 (muscu)</th><td>{clockLabel(schedule.first)}</td></tr>
-            )}
-            {!program.rest && advised && (
-              <tr>
-                <th scope="row">Séance 2 (cardio) : au moins 6 h après, finie 3 h avant le coucher</th>
-                <td>{schedule.tight ? `dès ${clockLabel(schedule.cardioEarliest)}` : `entre ${clockLabel(schedule.cardioEarliest)} et ${clockLabel(schedule.cardioLatest)}`}</td>
-              </tr>
-            )}
-            <tr><th scope="row">Dernier repas</th><td>vers {clockLabel(schedule.lastMeal)}</td></tr>
-            <tr><th scope="row">Casque VR et écrans rangés</th><td>{clockLabel(schedule.screensOff)}</td></tr>
-            <tr className="se-math-total"><th scope="row">Coucher</th><td>{clockLabel(schedule.bed)}</td></tr>
-          </tbody>
-        </table>
-        {!program.rest && schedule.tight && (
-          <p className="se-note warn">
-            <CircleAlert size={15} aria-hidden="true" />
-            <span>Avec ce lever, 6 h entre les séances et 3 h avant le coucher ne tiennent pas ensemble : faites la séance 2 plus courte, dès {clockLabel(schedule.cardioEarliest)}.</span>
+        {!own && (
+          <p className="se-cardio-all">
+            {forDeficit ? `Tout le déficit restant, sans rien retirer de l'assiette : ${duration(forDeficit)}` : 'Déficit du jour couvert.'}
           </p>
         )}
-        <ul className="se-tips">
-          {REST_TIPS.map((tip) => <li key={tip}>{tip}</li>)}
-        </ul>
-        <p className="db-caption">Repères généraux pour un adulte (7 à 9 h de sommeil), pas un avis médical.</p>
-      </section>
-
-      {/* ── Intensité : réglée d'après la graisse ───────────────── */}
-      <section className="db-card db-wide se-intensity" aria-labelledby="se-int-title">
-        <div className="db-card-head">
-          <h3 id="se-int-title"><Gauge size={17} aria-hidden="true" /> Intensité : {intensity.label.toLowerCase()}</h3>
-          <span className="db-card-note">{intensity.auto ? 'Réglée d\'après vos pesées' : 'Choisie à la main'}</span>
+        <div className="se-cardio-act">
+          {!own && (
+            <div className="se-stepper" role="group" aria-label={`Minutes de ${activity.label}`}>
+              <button type="button" onClick={() => stepCardio(activity, -CARDIO_STEP)} disabled={minutes <= CARDIO_STEP} aria-label={`5 minutes de moins de ${activity.label}`}><Minus size={18} aria-hidden="true" /></button>
+              <span aria-live="polite">{minutes} min</span>
+              <button type="button" onClick={() => stepCardio(activity, CARDIO_STEP)} disabled={minutes >= CARDIO_MAX} aria-label={`5 minutes de plus de ${activity.label}`}><Plus size={18} aria-hidden="true" /></button>
+            </div>
+          )}
+          <button type="button" className={`se-check${own ? ' done' : ''}`} role="checkbox" aria-checked={!!own} onClick={() => toggleCardio(activity)}>
+            <span className="se-box">{own && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
+            <span>
+              {own ? `Fait : ${own.minutes} min` : 'Fait'}
+              <small> · environ {fmt(own ? sessionKcal(own) : activityKcal(activity.met, minutes, weightKg))} kcal</small>
+            </span>
+          </button>
         </div>
+      </li>
+    );
+  };
+  // En vue : l'activité conseillée et celles déjà faites ; les autres sont repliées.
+  const shownCardio = cardioList.filter((a) => a === advised || ownCardio(a.key));
+  const foldedCardio = cardioList.filter((a) => !shownCardio.includes(a));
+  // Tours ou chrono en cours : le suivi à la main reste ouvert.
+  const manualOpen = running || elapsed > 0 || progress.rounds > 0;
+
+  /** Réglages de la séance : intensité, circuit, pause, jour de fatigue. */
+  const settings = (
+    <details className="se-fold">
+      <summary>
+        <span>Réglages</span>
+        <small>
+          Intensité {intensity.label.toLowerCase()}{circuit ? ` · ${circuit.rounds} tours · pause ${stationRest} s` : ''}
+          {light ? ` · haltères de ${LIGHT_KG} kg` : ''}
+        </small>
+      </summary>
+      <div className="se-fold-body">
+        <p className="se-option-label" id="se-int-label"><Gauge size={15} aria-hidden="true" /> Intensité {intensity.auto ? '(réglée d\'après vos pesées)' : '(choisie à la main)'}</p>
         <p className="se-int-reason">{intensity.reason}</p>
-        <p className="se-int-effect">
-          {circuit ? `${circuit.rounds} tours` : 'Pas de circuit'} · cardio {intensity.bikeMinutes} min · pause {intensity.stationRest} s
-          {intensity.lightLoads ? ` · haltères de ${LIGHT_KG} kg` : ' · charges normales'}
-        </p>
-        <div className="db-metrics se-choices" role="radiogroup" aria-label="Intensité">
+        <div className="db-metrics se-choices" role="radiogroup" aria-labelledby="se-int-label">
           {INTENSITY_MODES.map((mode) => (
             <button
               key={mode}
@@ -359,6 +328,97 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             </button>
           ))}
         </div>
+        <p className="se-int-effect">
+          {circuit ? `${circuit.rounds} tours` : 'Pas de circuit'} · cardio {intensity.bikeMinutes} min · pause {intensity.stationRest} s
+          {intensity.lightLoads ? ` · haltères de ${LIGHT_KG} kg` : ' · charges normales'}
+        </p>
+
+        {circuit && !circuitDone && (
+          <>
+            <div className="se-pick">
+              <label htmlFor="se-pick">Changer de circuit</label>
+              <select
+                id="se-pick"
+                value={baseCircuit.name}
+                disabled={running}
+                onChange={(event) => save({ circuitName: event.target.value, rounds: 0, elapsed: 0, startedAt: null })}
+              >
+                {ALL_CIRCUITS.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}{c === dayCircuit ? ' (circuit du jour)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="se-option">
+              <span id="se-rest-label">Pause entre deux exercices</span>
+              <div className="db-metrics se-choices" role="radiogroup" aria-labelledby="se-rest-label">
+                {REST_CHOICES.map((seconds) => (
+                  <button
+                    key={seconds}
+                    type="button"
+                    role="radio"
+                    aria-checked={seconds === stationRest}
+                    className={`db-metric${seconds === stationRest ? ' active' : ''}`}
+                    onClick={() => chooseRest(seconds)}
+                  >
+                    {seconds} s
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="se-light">
+              <input
+                type="checkbox"
+                checked={!!light}
+                disabled={running}
+                onChange={(event) => save({ light: event.target.checked })}
+              />
+              <span>
+                <strong>Jour de fatigue</strong>
+                Mêmes exercices, tout avec des haltères de {LIGHT_KG} kg.
+              </span>
+            </label>
+          </>
+        )}
+      </div>
+    </details>
+  );
+
+  return (
+    <>
+      {/* ── Programme du jour : deux séances, ou repos ──────────── */}
+      <section className="db-card db-wide se-week" aria-labelledby="se-week-title">
+        <div className="db-card-head">
+          <h3 id="se-week-title"><CalendarDays size={17} aria-hidden="true" /> Programme du jour : {weekday}</h3>
+        </div>
+        {program.rest ? (
+          <>
+            <p className="se-week-rest"><strong>{program.title}.</strong> {program.how}</p>
+            <p className="se-or">{program.why}</p>
+          </>
+        ) : (
+          <ol className="se-day">
+            <li className={circuitDone ? 'done' : ''}>
+              <span className="se-day-time">{schedule.first != null ? clockLabel(schedule.first) : 'Matin'}</span>
+              <div className="se-day-copy">
+                <strong>Séance 1 · {circuit ? `Circuit ${circuit.name}` : 'pas de circuit'}{circuitDone ? ' · fait' : ''}</strong>
+                <span>{circuit ? `${plannedMinutes} min, le matin` : 'Repos pour les muscles.'}</span>
+              </div>
+            </li>
+            <li className={advisedDone ? 'done' : ''}>
+              <span className="se-day-time">{schedule.cardio != null ? clockLabel(schedule.cardio) : '—'}</span>
+              <div className="se-day-copy">
+                <strong>Séance 2 · {program.title}{advisedDone ? ' · fait' : ''}</strong>
+                <span>
+                  {advisedMinutes} min{program.games.length ? ` · ${program.games.join(' ou ')}` : ''}
+                </span>
+                <p>{program.how}</p>
+                {program.bonus && <p className="se-day-why">{program.bonus}</p>}
+              </div>
+            </li>
+          </ol>
+        )}
       </section>
 
       {/* ── Circuit du jour ─────────────────────────────────────── */}
@@ -371,152 +431,10 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
         </div>
 
         {!circuit ? (
-          <p className="se-rest">{program.rest ? `${program.title}. ${program.how}` : 'Jour de repos pour les muscles. Seul le cardio est au programme, plus bas.'}</p>
+          <p className="se-rest">{program.rest ? `${program.title} : les muscles récupèrent.` : 'Jour de repos pour les muscles. Seul le cardio est au programme, plus bas.'}</p>
         ) : (
           <>
-            {!circuitDone && (
-              <div className="se-pick">
-                <label htmlFor="se-pick">Changer de circuit</label>
-                <select
-                  id="se-pick"
-                  value={baseCircuit.name}
-                  disabled={running}
-                  onChange={(event) => save({ circuitName: event.target.value, rounds: 0, elapsed: 0, startedAt: null })}
-                >
-                  {ALL_CIRCUITS.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}{c === dayCircuit ? ' (circuit du jour)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            {!circuitDone && (
-              <>
-                <div className="se-option">
-                  <span id="se-rest-label">Pause entre deux exercices</span>
-                  <div className="db-metrics se-choices" role="radiogroup" aria-labelledby="se-rest-label">
-                    {REST_CHOICES.map((seconds) => (
-                      <button
-                        key={seconds}
-                        type="button"
-                        role="radio"
-                        aria-checked={seconds === stationRest}
-                        className={`db-metric${seconds === stationRest ? ' active' : ''}`}
-                        onClick={() => chooseRest(seconds)}
-                      >
-                        {seconds} s
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <label className="se-light">
-                  <input
-                    type="checkbox"
-                    checked={!!light}
-                    disabled={running}
-                    onChange={(event) => save({ light: event.target.checked })}
-                  />
-                  <span>
-                    <strong>Jour de fatigue</strong>
-                    Mêmes exercices, tout avec des haltères de {LIGHT_KG} kg.
-                  </span>
-                </label>
-              </>
-            )}
-            <p className="se-focus">{circuit.focus}. {stationRest} s entre deux exercices, {roundRest(stationRest)} s entre deux tours.</p>
-            <p className="se-warmup">{WARMUP}</p>
-
-            <ol className="se-list">
-              {circuit.exercises.map((exercise, index) => (
-                // Un même exercice peut revenir dans un tour (vélo) : l'index distingue.
-                <li key={`${index}-${exercise.name}`}>
-                  <img
-                    className="se-ex-illu"
-                    src={getAssetPath(`/illustrations/${exercise.illustration}.webp`)}
-                    alt={`Illustration : ${ILLUSTRATIONS[exercise.illustration]}`}
-                    width="96"
-                    height="96"
-                    loading="lazy"
-                  />
-                  <div className="se-ex-copy">
-                    <div className="se-ex-head">
-                      <span className="se-ex-name">{exercise.name}</span>
-                      <span className="se-ex-count">{exercise.reps ? `${exercise.reps} rép.` : `${exercise.seconds} s`}</span>
-                    </div>
-                    <span className="se-ex-load">{exercise.load}</span>
-                    <p className="se-ex-tip">{exercise.tip}</p>
-                    <a className="se-ex-video" href={tutorialUrl(exercise.name)} target="_blank" rel="noopener noreferrer">
-                      <CirclePlay size={16} aria-hidden="true" /> Tutoriel vidéo
-                      <span className="sr-only"> pour {exercise.name} (nouvel onglet)</span>
-                    </a>
-                  </div>
-                </li>
-              ))}
-            </ol>
-
-            {/* Séance guidée : un exercice à la fois, répétitions comptées à voix haute */}
-            {!circuitDone && (
-              <button type="button" className="db-btn primary se-guided" onClick={() => setGuided(true)}>
-                <Volume2 size={18} aria-hidden="true" /> Lancer la séance guidée
-              </button>
-            )}
-            {/* Vitesse réglée dans la séance guidée : l'estimation suppose 1x. */}
-            {!circuitDone && !guided && loadSpeed() !== 1 && (
-              <p className="se-or">Répétitions en {speedLabel(loadSpeed())} : séance plus courte que l'estimation.</p>
-            )}
-            {!circuitDone && <p className="se-or">Ou suivez la liste à votre rythme, avec les tours et le chrono :</p>}
-
-            {/* Tours : une pastille par tour, à toucher quand il est fait */}
-            <div className="se-rounds" role="group" aria-label="Tours faits">
-              {Array.from({ length: circuit.rounds }, (_, i) => {
-                const done = i < progress.rounds;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    className={`se-round${done ? ' done' : ''}`}
-                    aria-pressed={done}
-                    onClick={() => save({ rounds: done && i === progress.rounds - 1 ? i : i + 1 })}
-                  >
-                    {done ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : null}
-                    Tour {i + 1}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Chrono */}
-            <div className={`se-timer${elapsed >= MAX_SECONDS ? ' over' : ''}`}>
-              <Timer size={20} aria-hidden="true" />
-              <span className="se-clock" role="timer" aria-label={`Chrono : ${Math.floor(elapsed / 60)} minutes ${elapsed % 60} secondes`}>
-                {clock(elapsed)}
-              </span>
-              <span className="se-clock-max">/ 30:00</span>
-              <div className="se-timer-actions">
-                {running ? (
-                  <button type="button" className="db-btn small" onClick={() => save({ elapsed, startedAt: null })}>
-                    <Pause size={15} aria-hidden="true" /> Pause
-                  </button>
-                ) : (
-                  <button type="button" className="db-btn small primary" onClick={() => save({ startedAt: Date.now() })} disabled={circuitDone}>
-                    <Play size={15} aria-hidden="true" /> {elapsed ? 'Reprendre' : 'Démarrer'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="db-icon-btn"
-                  aria-label="Remettre le chrono à zéro"
-                  disabled={circuitDone || (!elapsed && !running)}
-                  onClick={() => save({ elapsed: 0, startedAt: null, rounds: 0 })}
-                >
-                  <RotateCcw size={18} />
-                </button>
-              </div>
-            </div>
-            {elapsed >= MAX_SECONDS && !circuitDone && (
-              <p className="se-note warn"><CircleAlert size={15} aria-hidden="true" /> 30 minutes atteintes : terminez le tour en cours et arrêtez-vous.</p>
-            )}
+            <p className="se-focus">{circuit.focus}. Échauffement de 3 min d'abord.</p>
 
             {circuitDone ? (
               <p className="se-done">
@@ -525,12 +443,126 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
                 <button type="button" className="db-link" onClick={() => undo(circuitId)}>Annuler</button>
               </p>
             ) : (
-              <button type="button" className="db-btn se-finish" onClick={() => finishCircuit()}>
-                <Check size={16} aria-hidden="true" /> Séance terminée
-              </button>
+              <>
+                {/* Séance guidée : un exercice à la fois, répétitions comptées à voix haute */}
+                <button type="button" className="db-btn primary se-guided" onClick={() => setGuided(true)}>
+                  <Volume2 size={18} aria-hidden="true" /> Lancer la séance guidée
+                </button>
+                {/* Vitesse réglée dans la séance guidée : l'estimation suppose 1x. */}
+                {!guided && loadSpeed() !== 1 && (
+                  <p className="se-or">Répétitions en {speedLabel(loadSpeed())} : séance plus courte que l'estimation.</p>
+                )}
+              </>
+            )}
+
+            <details className="se-fold">
+              <summary>
+                <span>Les {circuit.exercises.length} exercices</span>
+                <small>{circuit.exercises.map((e) => e.name).join(' · ')}</small>
+              </summary>
+              <div className="se-fold-body">
+                <p className="se-warmup">{WARMUP}</p>
+                <p className="se-or">{stationRest} s entre deux exercices, {roundRest(stationRest)} s entre deux tours. Touchez un exercice pour sa fiche.</p>
+                <ol className="se-list">
+                  {circuit.exercises.map((exercise, index) => (
+                    // Un même exercice peut revenir dans un tour (vélo) : l'index distingue.
+                    <li key={`${index}-${exercise.name}`}>
+                      <details className="se-ex">
+                        <summary>
+                          <span className="se-ex-name">{exercise.name}</span>
+                          <span className="se-ex-count">{exercise.reps ? `${exercise.reps} rép.` : `${exercise.seconds} s`}</span>
+                          <span className="se-ex-load">{exercise.load}</span>
+                        </summary>
+                        <div className="se-ex-card">
+                          <img
+                            className="se-ex-illu"
+                            src={getAssetPath(`/illustrations/${exercise.illustration}.webp`)}
+                            alt={`Illustration : ${ILLUSTRATIONS[exercise.illustration]}`}
+                            width="96"
+                            height="96"
+                            loading="lazy"
+                          />
+                          <div className="se-ex-copy">
+                            <p className="se-ex-tip">{exercise.tip}</p>
+                            <a className="se-ex-video" href={tutorialUrl(exercise.name)} target="_blank" rel="noopener noreferrer">
+                              <CirclePlay size={16} aria-hidden="true" /> Tutoriel vidéo
+                              <span className="sr-only"> pour {exercise.name} (nouvel onglet)</span>
+                            </a>
+                          </div>
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </details>
+
+            {!circuitDone && (
+              <details className="se-fold" open={manualOpen || undefined}>
+                <summary>
+                  <span>Sans la séance guidée</span>
+                  <small>{manualOpen ? `${progress.rounds}/${circuit.rounds} tours · ${clock(elapsed)}` : 'Tours à cocher et chrono'}</small>
+                </summary>
+                <div className="se-fold-body">
+                  {/* Tours : une pastille par tour, à toucher quand il est fait */}
+                  <div className="se-rounds" role="group" aria-label="Tours faits">
+                    {Array.from({ length: circuit.rounds }, (_, i) => {
+                      const done = i < progress.rounds;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          className={`se-round${done ? ' done' : ''}`}
+                          aria-pressed={done}
+                          onClick={() => save({ rounds: done && i === progress.rounds - 1 ? i : i + 1 })}
+                        >
+                          {done ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : null}
+                          Tour {i + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Chrono */}
+                  <div className={`se-timer${elapsed >= MAX_SECONDS ? ' over' : ''}`}>
+                    <Timer size={20} aria-hidden="true" />
+                    <span className="se-clock" role="timer" aria-label={`Chrono : ${Math.floor(elapsed / 60)} minutes ${elapsed % 60} secondes`}>
+                      {clock(elapsed)}
+                    </span>
+                    <span className="se-clock-max">/ 30:00</span>
+                    <div className="se-timer-actions">
+                      {running ? (
+                        <button type="button" className="db-btn small" onClick={() => save({ elapsed, startedAt: null })}>
+                          <Pause size={15} aria-hidden="true" /> Pause
+                        </button>
+                      ) : (
+                        <button type="button" className="db-btn small primary" onClick={() => save({ startedAt: Date.now() })}>
+                          <Play size={15} aria-hidden="true" /> {elapsed ? 'Reprendre' : 'Démarrer'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="db-icon-btn"
+                        aria-label="Remettre le chrono à zéro"
+                        disabled={!elapsed && !running}
+                        onClick={() => save({ elapsed: 0, startedAt: null, rounds: 0 })}
+                      >
+                        <RotateCcw size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  {elapsed >= MAX_SECONDS && (
+                    <p className="se-note warn"><CircleAlert size={15} aria-hidden="true" /> 30 minutes atteintes : terminez le tour en cours et arrêtez-vous.</p>
+                  )}
+                  <button type="button" className="db-btn se-finish" onClick={() => finishCircuit()}>
+                    <Check size={16} aria-hidden="true" /> Séance terminée
+                  </button>
+                </div>
+              </details>
             )}
           </>
         )}
+        {settings}
       </section>
 
       {guided && circuit && (
@@ -572,59 +604,24 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             </span>
           </p>
         )}
-        <p className="se-or">Choisissez une ou plusieurs activités. Les minutes se recalculent à chaque case cochée.</p>
-        <ul className="se-cardio">
-          {cardioList.map((activity) => {
-            const own = ownCardio(activity.key);
-            const minutes = own ? own.minutes : cardioMinutes(activity);
-            const forComplement = minutesFor(leftComplement, activity.met, weightKg);
-            const forDeficit = minutesFor(leftDeficit, activity.met, weightKg);
-            return (
-              <li key={activity.key} className={own ? 'done' : ''}>
-                <div className="se-cardio-head">
-                  <div>
-                    <strong>{activity.label}</strong>
-                    {activity === advised && <em className="se-advised">Conseillé aujourd'hui</em>}
-                    <span>{activity.hint}</span>
-                  </div>
-                  {!own && (
-                    <div className="se-cardio-need">
-                      <strong>{forComplement ? duration(forComplement) : '—'}</strong>
-                      <span>{forComplement ? 'pour le complément' : 'complément atteint'}</span>
-                    </div>
-                  )}
-                </div>
-                {!own && (
-                  <p className="se-cardio-all">
-                    {forDeficit ? `Tout le déficit restant, sans rien retirer de l'assiette : ${duration(forDeficit)}` : 'Déficit du jour couvert.'}
-                  </p>
-                )}
-                <div className="se-cardio-act">
-                  {!own && (
-                    <div className="se-stepper" role="group" aria-label={`Minutes de ${activity.label}`}>
-                      <button type="button" onClick={() => stepCardio(activity, -CARDIO_STEP)} disabled={minutes <= CARDIO_STEP} aria-label={`5 minutes de moins de ${activity.label}`}><Minus size={18} aria-hidden="true" /></button>
-                      <span aria-live="polite">{minutes} min</span>
-                      <button type="button" onClick={() => stepCardio(activity, CARDIO_STEP)} disabled={minutes >= CARDIO_MAX} aria-label={`5 minutes de plus de ${activity.label}`}><Plus size={18} aria-hidden="true" /></button>
-                    </div>
-                  )}
-                  <button type="button" className={`se-check${own ? ' done' : ''}`} role="checkbox" aria-checked={!!own} onClick={() => toggleCardio(activity)}>
-                    <span className="se-box">{own && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
-                    <span>
-                      {own ? `Fait : ${own.minutes} min` : 'Fait'}
-                      <small> · environ {fmt(own ? sessionKcal(own) : activityKcal(activity.met, minutes, weightKg))} kcal</small>
-                    </span>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        {shownCardio.length > 0 && <ul className="se-cardio">{shownCardio.map(cardioItem)}</ul>}
+        {foldedCardio.length > 0 && (
+          <details className="se-fold">
+            <summary>
+              <span>{shownCardio.length ? 'Autres activités' : 'Activités'} ({foldedCardio.length})</span>
+              <small>{foldedCardio.map((a) => a.label).join(' · ')}</small>
+            </summary>
+            <div className="se-fold-body">
+              <ul className="se-cardio">{foldedCardio.map(cardioItem)}</ul>
+            </div>
+          </details>
+        )}
         <p className="db-caption">
           Estimations prudentes pour {fmt(weightKg, 1)} kg, effort modéré. La boxe VR est estimée d'après une étude sur une autre app de boxe en réalité virtuelle.
         </p>
       </section>
 
-      {/* ── Le calcul du jour ───────────────────────────────────── */}
+      {/* ── Objectif et calcul du jour ──────────────────────────── */}
       <section className="db-card se-plan" aria-labelledby="se-plan-title">
         <div className="db-card-head">
           <h3 id="se-plan-title">Objectif par semaine</h3>
@@ -643,23 +640,30 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             </button>
           ))}
         </div>
-
-        <table className="se-math">
-          <caption className="sr-only">Calcul du jour pour {kgLabel(goalKg)} par semaine</caption>
-          <tbody>
-            <tr><th scope="row">Déficit à tenir chaque jour</th><td>{fmt(plan.deficit)} kcal</td></tr>
-            <tr><th scope="row">Circuit ({doneMinutes} min)</th><td>− {fmt(plan.circuitKcal)} kcal</td></tr>
-            {cardioDone.length ? cardioDone.map((session) => (
-              <tr key={session.id}><th scope="row">{session.label || session.title} ({session.minutes} min)</th><td>− {fmt(sessionKcal(session))} kcal</td></tr>
-            )) : (
-              <tr><th scope="row">Cardio visé ({chosenBike} min de vélo)</th><td>− {fmt(plan.cardioKcal)} kcal</td></tr>
-            )}
-            <tr className="se-math-total"><th scope="row">Reste à retirer de l'assiette</th><td>{fmt(plan.foodKcal)} kcal</td></tr>
-          </tbody>
-        </table>
-        <p className="db-caption">
-          Estimations pour {fmt(weightKg, 1)} kg : 1 kg de graisse vaut environ 7 700 kcal ; la dépense du sport est comptée en plus du repos.
-        </p>
+        <details className="se-fold">
+          <summary>
+            <span>Reste à retirer de l'assiette : {fmt(plan.foodKcal)} kcal</span>
+            <small>Le calcul du jour</small>
+          </summary>
+          <div className="se-fold-body">
+            <table className="se-math">
+              <caption className="sr-only">Calcul du jour pour {kgLabel(goalKg)} par semaine</caption>
+              <tbody>
+                <tr><th scope="row">Déficit à tenir chaque jour</th><td>{fmt(plan.deficit)} kcal</td></tr>
+                <tr><th scope="row">Circuit ({doneMinutes} min)</th><td>− {fmt(plan.circuitKcal)} kcal</td></tr>
+                {cardioDone.length ? cardioDone.map((session) => (
+                  <tr key={session.id}><th scope="row">{session.label || session.title} ({session.minutes} min)</th><td>− {fmt(sessionKcal(session))} kcal</td></tr>
+                )) : (
+                  <tr><th scope="row">Cardio visé ({chosenBike} min de vélo)</th><td>− {fmt(plan.cardioKcal)} kcal</td></tr>
+                )}
+                <tr className="se-math-total"><th scope="row">Reste à retirer de l'assiette</th><td>{fmt(plan.foodKcal)} kcal</td></tr>
+              </tbody>
+            </table>
+            <p className="db-caption">
+              Estimations pour {fmt(weightKg, 1)} kg : 1 kg de graisse vaut environ 7 700 kcal ; la dépense du sport est comptée en plus du repos.
+            </p>
+          </div>
+        </details>
         {plan.fast && (
           <p className="se-note warn">
             <CircleAlert size={15} aria-hidden="true" />
@@ -668,6 +672,51 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             </span>
           </p>
         )}
+      </section>
+
+      {/* ── Repos et horaires ───────────────────────────────────── */}
+      <section className="db-card db-wide se-sleep" aria-labelledby="se-sleep-title">
+        <div className="db-card-head">
+          <h3 id="se-sleep-title"><Moon size={17} aria-hidden="true" /> Repos et horaires</h3>
+          <span className="db-card-note">8 h de sommeil</span>
+        </div>
+        <div className="se-sleep-row">
+          <label className="se-sleep-wake" htmlFor="se-wake">
+            <span>Lever</span>
+            <input
+              id="se-wake"
+              className="se-wake"
+              type="time"
+              step="900"
+              value={wake}
+              onChange={(event) => chooseWake(event.target.value)}
+            />
+          </label>
+          <dl className="se-sleep-times">
+            <div><dt>Dernier repas</dt><dd>{clockLabel(schedule.lastMeal)}</dd></div>
+            <div><dt>Écrans et VR rangés</dt><dd>{clockLabel(schedule.screensOff)}</dd></div>
+            <div><dt>Coucher</dt><dd>{clockLabel(schedule.bed)}</dd></div>
+          </dl>
+        </div>
+        {!program.rest && advised && (
+          <p className="se-or">
+            {schedule.tight
+              ? `Avec ce lever, la séance 2 ne peut pas avoir 6 h de pause et finir 3 h avant le coucher : faites-la plus courte, dès ${clockLabel(schedule.cardioEarliest)}.`
+              : `Séance 2 entre ${clockLabel(schedule.cardioEarliest)} et ${clockLabel(schedule.cardioLatest)} : 6 h après la séance 1, finie 3 h avant le coucher.`}
+          </p>
+        )}
+        <details className="se-fold">
+          <summary>
+            <span>Conseils de récupération</span>
+            <small>{REST_TIPS.length} rappels</small>
+          </summary>
+          <div className="se-fold-body">
+            <ul className="se-tips">
+              {REST_TIPS.map((tip) => <li key={tip}>{tip}</li>)}
+            </ul>
+            <p className="db-caption">Repères généraux pour un adulte (7 à 9 h de sommeil), pas un avis médical.</p>
+          </div>
+        </details>
       </section>
     </>
   );
