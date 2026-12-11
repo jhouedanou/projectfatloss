@@ -27,6 +27,7 @@ import { SyncLine } from './SyncStatus';
 import { getSources } from '../services/SyncStatus';
 import { onOpenTab, updateStatsWidget } from '../services/DeviceSurfaces';
 import { CIRCUITS } from '../data/circuits';
+import { WEEK } from '../data/week';
 import './Dashboard.css';
 
 const PERIOD_KEY = 'fit_period';
@@ -274,7 +275,8 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
       day: today,
       activity,
       // Lundi d'abord, comme CIRCUITS.
-      circuits: CIRCUITS.map((circuit) => circuit.name).join('|'),
+      // 7 noms, lundi d'abord ; le dimanche, « Repos » (programme de la semaine).
+      circuits: WEEK.map((day, i) => (day.rest ? 'Repos' : CIRCUITS[i]?.name || '')).join('|'),
       circuitDoneDay: data.sessions.some((s) => String(s.id) === `app-circuit-${today}`) ? today : '',
     });
   }, [points, data, today]);

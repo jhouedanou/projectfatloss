@@ -20,11 +20,31 @@ export const CIRCUIT_MET = 8;
 export const LIGHT_CIRCUIT_MET = 5;
 export const BIKE_MET = 6.8;
 
-/** Objectifs proposés, en kg par semaine. */
+/** Objectifs proposés sans poids connu, en kg par semaine. */
 export const WEEKLY_GOALS = [1, 1.5, 2];
 export const DEFAULT_WEEKLY_GOAL = 2;
 /** Au-delà de 1 % du poids par semaine : rythme rapide, à suivre avec un médecin. */
 export const FAST_PACE_SHARE = 0.01;
+const GOAL_STEP = 0.5;
+
+/**
+ * Objectifs proposés : de 0,5 kg en 0,5 kg jusqu'à 1 % du poids (arrondi au
+ * 0,5 inférieur), et au moins jusqu'à 1 kg. Sans poids connu : 1, 1,5 et 2 kg.
+ */
+export function goalChoices(weightKg) {
+  if (!(weightKg > 0)) return WEEKLY_GOALS;
+  const cap = Math.max(1, Math.floor((weightKg * FAST_PACE_SHARE) / GOAL_STEP) * GOAL_STEP);
+  const choices = [];
+  for (let kg = GOAL_STEP; kg <= cap + 1e-9; kg += GOAL_STEP) choices.push(Math.round(kg * 10) / 10);
+  return choices;
+}
+
+/** Objectif ramené au plus haut choix permis par le poids. */
+export function clampGoal(kgPerWeek, weightKg) {
+  const choices = goalChoices(weightKg);
+  const max = choices[choices.length - 1];
+  return Math.min(Number(kgPerWeek) || DEFAULT_WEEKLY_GOAL, max);
+}
 
 /** Complément visé, en minutes de vélo (l'intensité en choisit une d'office). */
 export const BIKE_CHOICES = [20, 30, 45];
@@ -34,9 +54,10 @@ export const DEFAULT_BIKE_MINUTES = 30;
  * Activités proposées pour compléter le circuit. Effort modéré : des valeurs
  * prudentes, les montres et casques annoncent souvent plus.
  *   - vélo d'appartement, général : 6,8 (Compendium 2024, 02011) ;
- *   - boxe VR : 7,6, mesuré au masque sur la boxe de Supernatural, intensité
- *     moyenne (JMIR Serious Games 2024) ; aucune étude sur Thrill of the Fight
- *     ou Punch Fit MR, la valeur sert d'estimation ;
+ *   - boxe et combat VR : 7,6, mesuré au masque sur la boxe de Supernatural,
+ *     intensité moyenne (JMIR Serious Games 2024) ; aucune étude sur Thrill of
+ *     the Fight, Creed, Boxing Underdog, Punch Fit, Les Mills Bodycombat ou
+ *     PowerBeats VR : la valeur sert d'estimation ;
  *   - HIIT sans sauts, effort modéré : 7 (Compendium 2024, 02210) ;
  *   - rameur, moins de 100 W, effort modéré : 5 (02071) ;
  *   - elliptique, effort modéré : 5 (02048) ;
@@ -45,7 +66,7 @@ export const DEFAULT_BIKE_MINUTES = 30;
  */
 export const CARDIO_ACTIVITIES = [
   { key: 'bike', label: "Vélo d'appartement", hint: 'Ou vélo dehors', met: BIKE_MET, kind: 'bike', hcType: 'bike' },
-  { key: 'boxing', label: 'Boxe VR', hint: 'Thrill of the Fight, Punch Fit MR', met: 7.6, kind: 'other', hcType: 'boxing' },
+  { key: 'boxing', label: 'Boxe et combat VR', hint: 'Thrill of the Fight, Creed, Boxing Underdog, Punch Fit, Les Mills Bodycombat, PowerBeats VR', met: 7.6, kind: 'other', hcType: 'boxing' },
   { key: 'hiit', label: 'HIIT sans sauts', hint: 'Fractionné, effort modéré', met: 7, kind: 'other', hcType: 'hiit' },
   { key: 'rowing', label: 'Rameur', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'rowing' },
   { key: 'elliptical', label: 'Elliptique', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'elliptical' },
@@ -104,4 +125,68 @@ export function dayPlan({ kgPerWeek, weightKg, circuitMin, cardioKcal, bikeMin =
     foodKcal: Math.max(0, deficit - sportKcal),
     fast: kgPerWeek > weightKg * FAST_PACE_SHARE,
   };
+}
+
+// ── Horaires de la journée ───────────────────────────────────────────
+
+/** Repères de récupération, en minutes. */
+export const SLEEP_MINUTES = 8 * 60;
+/** Séance 1 : un peu après le lever (s'hydrater, se réveiller). */
+const FIRST_SESSION_DELAY = 30;
+/** Entre la fin de la séance 1 et le début de la séance 2. */
+export const MIN_GAP_MINUTES = 6 * 60;
+/** Séance 2 finie au plus tard 3 h avant le coucher, pour bien dormir. */
+export const LAST_EFFORT_BEFORE_BED = 3 * 60;
+/** Séance 2 conseillée : 1 h 30 avant la limite, si la fenêtre le permet. */
+const CARDIO_MARGIN = 90;
+const QUARTER = 15;
+
+/**
+ * Horaires conseillés d'une journée à deux séances, en minutes depuis minuit
+ * (le coucher peut dépasser 24 h ; l'affichage reprend modulo 24 h).
+ * @param {number} wake - heure de lever, en minutes depuis minuit
+ * @param {number} circuitMin - durée de la séance 1 (0 : pas de circuit)
+ * @param {number} cardioMin - durée de la séance 2 (0 : pas de cardio)
+ * @returns {{ wake, bed, first, firstEnd, cardio, cardioEarliest, cardioLatest, lastMeal, screensOff, tight }}
+ *   tight : la fenêtre de la séance 2 est trop courte, les deux règles ne tiennent pas ensemble
+ */
+export function daySchedule(wake, circuitMin, cardioMin) {
+  const bed = wake + 24 * 60 - SLEEP_MINUTES;
+  const first = circuitMin > 0 ? wake + FIRST_SESSION_DELAY : null;
+  const firstEnd = first != null ? first + circuitMin : null;
+  const cardioEarliest = firstEnd != null ? firstEnd + MIN_GAP_MINUTES : wake + FIRST_SESSION_DELAY;
+  const cardioLatest = bed - LAST_EFFORT_BEFORE_BED - Math.max(0, cardioMin);
+  const tight = cardioMin > 0 && cardioLatest < cardioEarliest;
+  let cardio = null;
+  if (cardioMin > 0) {
+    const wanted = Math.max(cardioEarliest, cardioLatest - CARDIO_MARGIN);
+    // Arrondi au quart d'heure, sans sortir de la fenêtre.
+    const rounded = Math.ceil(wanted / QUARTER) * QUARTER;
+    cardio = tight ? cardioEarliest : Math.min(rounded, Math.max(cardioEarliest, cardioLatest));
+  }
+  return {
+    wake,
+    bed,
+    first,
+    firstEnd,
+    cardio,
+    cardioEarliest,
+    cardioLatest,
+    lastMeal: bed - 3 * 60,
+    screensOff: bed - 60,
+    tight,
+  };
+}
+
+/** « 06:30 » → 390 ; null si le texte n'est pas une heure. */
+export function parseClock(text) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(text || '').trim());
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** 1050 → « 17 h 30 » ; au-delà de minuit, l'heure du lendemain. */
+export function clockLabel(minutes) {
+  const day = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${Math.floor(day / 60)} h ${String(day % 60).padStart(2, '0')}`;
 }
