@@ -1,7 +1,8 @@
 /**
  * Circuits façon armée : des tours enchaînés avec peu de repos.
  *
- * Matériel : barre 30 kg, haltères 5, 10 et 15 kg, un banc.
+ * Matériel : barre 30 kg, haltères 5, 10 et 15 kg, un banc, un gilet lesté de
+ * 10 kg, des poids de chevilles de 4 kg chacun, des poids de main de 2 kg.
  * Limites : aucun saut ; chaque exercice a une charge ; le banc sert seulement
  * allongé (il n'est pas très stable) ; au sol, seulement les crunchs.
  * Chaque exercice a sa fiche : illustration, charge, consigne, vidéo.
@@ -32,6 +33,9 @@ export const REPS_SECONDS = 40;
 export const WARMUP = 'Échauffement, 3 min : marche sur place, cercles de bras, 10 squats sans charge, 10 flexions du buste dos droit.';
 
 const BAR = 'Barre 30 kg';
+const VEST = 'Gilet lesté 10 kg';
+const ANKLES = 'Chevilles 2 × 4 kg';
+const HANDS = 'Poids de main 2 × 2 kg';
 /** Illustration de la fiche d'un exercice : une image par groupe de muscles (public/illustrations). */
 export const ILLUSTRATIONS = {
   legs: 'Jambes',
@@ -57,7 +61,7 @@ export const CIRCUITS = [
       reps('back', 'Soulevé de terre roumain', BAR, 'Hanches en arrière, la barre glisse le long des cuisses, dos plat.'),
       reps('legs', 'Fentes arrière', 'Haltères 2 × 10 kg', 'Un pas en arrière, genou vers le sol, remontez. 6 par jambe.'),
       reps('legs', 'Montées sur pointes', 'Haltères 2 × 15 kg', 'Debout, haltères le long du corps, montez sur la pointe des pieds, redescendez lentement.'),
-      timed('cardio', 'Montées de genoux en marchant', 'Haltères 2 × 5 kg', 'Genou à hauteur de hanche, haltères le long du corps, sans sauter.'),
+      timed('cardio', 'Montées de genoux en marchant', VEST, 'Gilet bien serré, genou à hauteur de hanche, bras qui accompagnent, sans sauter.'),
     ],
   },
   {
@@ -105,7 +109,7 @@ export const CIRCUITS = [
       reps('back', 'Good morning', BAR, 'Barre sur les trapèzes, penchez le buste hanches en arrière, genoux à peine fléchis.', 10),
       reps('legs', 'Fentes latérales', 'Haltère 10 kg', 'Un grand pas sur le côté, poussez les hanches en arrière. 6 par côté.'),
       reps('abs', 'Crunchs lestés', 'Haltère 5 kg', 'Sur le tapis, haltère contre la poitrine, décollez les épaules, bas du dos au sol.', 15),
-      timed('cardio', 'Marche du fermier', 'Haltères 2 × 15 kg', 'Marchez droit, ventre serré, sans vous pencher.'),
+      reps('legs', 'Écarts de jambe debout', ANKLES, 'Une main au mur, jambe tendue, montez-la sur le côté sans pencher le buste, redescendez lentement. 6 par jambe.'),
     ],
   },
   {
@@ -117,7 +121,7 @@ export const CIRCUITS = [
       reps('back', 'Soulevé de terre', BAR, 'Barre au sol ou sur des cales, dos plat, poussez dans les jambes.'),
       reps('legs', 'Squat puis développé', 'Haltères 2 × 10 kg', 'Squat haltères aux épaules, poussez en remontant.'),
       reps('back', 'Rowing haltères', 'Haltères 2 × 15 kg', 'Buste penché, tirez les deux haltères vers les hanches.'),
-      timed('cardio', 'Boxe avec haltères', 'Haltères 2 × 5 kg', 'Directs et crochets, pieds au sol, sans bloquer les coudes.'),
+      timed('cardio', 'Boxe aux poids de main', HANDS, 'Directs et crochets rapides, pieds au sol, sans bloquer les coudes.'),
     ],
   },
 ];
@@ -126,8 +130,9 @@ const BIKE = "Vélo d'appartement";
 
 /**
  * Circuits en plus, sans jour fixe : on les choisit dans l'onglet Séance à la
- * place du circuit du jour. Aux haltères, debout (le premier est l'ancien
- * circuit du dimanche) ; le dernier mêle vélo, cardio sans sauts et musculation.
+ * place du circuit du jour. Tout debout : aux haltères (le premier est l'ancien
+ * circuit du dimanche), au gilet lesté avec poids de chevilles et de main ; le
+ * dernier mêle vélo, cardio sans sauts et musculation.
  */
 export const EXTRA_CIRCUITS = [
   {
@@ -174,6 +179,32 @@ export const EXTRA_CIRCUITS = [
     ],
   },
   {
+    name: 'Gilet lesté, bas du corps',
+    focus: 'Cuisses, fessiers, hanches ; gilet et chevilles',
+    rounds: 3,
+    exercises: [
+      reps('legs', 'Squat au gilet lesté', VEST, 'Gilet bien serré, pieds largeur d\'épaules, descendez cuisses à l\'horizontale, dos droit.'),
+      reps('legs', 'Fentes arrière au gilet', VEST, 'Un pas en arrière, genou vers le sol, remontez. Une main au mur si besoin. 6 par jambe.'),
+      reps('legs', 'Écarts de jambe debout', ANKLES, 'Une main au mur, jambe tendue, montez-la sur le côté sans pencher le buste. 6 par jambe.'),
+      reps('legs', 'Extension de hanche debout', ANKLES, 'Mains au mur, jambe tendue vers l\'arrière, serrez la fesse, sans creuser le dos. 6 par jambe.'),
+      reps('legs', 'Montées sur pointes au gilet', VEST, 'Debout, montez sur la pointe des pieds, tenez une seconde, redescendez lentement.', 15),
+      timed('cardio', 'Montées de genoux lentes', ANKLES, 'Sur place, genou à hauteur de hanche, une main au mur si besoin, sans sauter.'),
+    ],
+  },
+  {
+    name: 'Gilet lesté, cardio et bras',
+    focus: 'Cardio debout, épaules, bras ; gilet et poids de main',
+    rounds: 3,
+    exercises: [
+      timed('cardio', 'Boxe aux poids de main', HANDS, 'Directs et crochets rapides, pieds au sol, sans bloquer les coudes.'),
+      reps('legs', 'Squat puis développé au gilet', `${VEST} + haltères 2 × 5 kg`, 'Gilet sur le dos, haltères aux épaules : squat, puis poussez au-dessus de la tête en remontant.', 10),
+      timed('cardio', 'Marche sur place au gilet', `${VEST} + ${HANDS.toLowerCase()}`, 'Marche rapide sur place, bras qui balancent avec les poids de main, sans sauter.'),
+      reps('shoulders', 'Élévations latérales', HANDS, 'Bras presque tendus, montez jusqu\'aux épaules, descendez lentement.', 15),
+      reps('back', 'Rowing haltères au gilet', `${VEST} + haltères 2 × 10 kg`, 'Buste penché, dos plat, tirez les deux haltères vers les hanches.'),
+      timed('cardio', 'Cercles de bras', HANDS, 'Bras tendus sur les côtés, petits cercles vers l\'avant puis vers l\'arrière.', 30),
+    ],
+  },
+  {
     // Par tour : 4 min de vélo en deux blocs, 1 exercice de cardio, 4 de muscu.
     // 3 tours, pause de 5 s : environ 27 min.
     name: 'Vélo, cardio et muscu',
@@ -200,6 +231,20 @@ export function lightCircuit(circuit) {
     ...circuit,
     light: true,
     exercises: circuit.exercises.map((exercise) => {
+      // Chevilles et poids de main : déjà légers, gardés tels quels.
+      if (exercise.load === ANKLES || exercise.load === HANDS) return exercise;
+      // Gilet : retiré ; on garde la règle des haltères de 5 kg.
+      if (exercise.load.startsWith(VEST)) {
+        return {
+          ...exercise,
+          name: exercise.name.replace(/ au gilet( lesté)?/, ''),
+          // Gilet + poids de main : on garde les poids de main.
+          load: exercise.load.includes(HANDS.toLowerCase()) ? HANDS : `Haltères 2 × ${LIGHT_KG} kg`,
+          tip: exercise.load.includes(HANDS.toLowerCase())
+            ? `Sans le gilet. ${exercise.tip}`
+            : `Sans le gilet, avec deux haltères de ${LIGHT_KG} kg. ${exercise.tip}`,
+        };
+      }
       const withBar = exercise.load === BAR;
       const single = /^Haltère \d/.test(exercise.load);
       // Sans charge à alléger (vélo) : l'exercice ne change pas.
