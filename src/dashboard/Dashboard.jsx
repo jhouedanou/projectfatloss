@@ -21,6 +21,7 @@ import WeekSummary from './WeekSummary';
 import WeightSummary from './WeightSummary';
 import Sources from './Sources';
 import SessionTab from './SessionTab';
+import MealsTab from './MealsTab';
 import CompositionDetail, { COMPOSITION_METRICS } from './CompositionDetail';
 import TabBar, { TABS, tabFromHash } from './TabBar';
 import { SyncLine } from './SyncStatus';
@@ -418,6 +419,10 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
           <div className="db-grid">
             {tab === 'seance' && (
               <SessionTab sessions={data.sessions} weightKg={latestRecord?.weight || 147} points={points} onChange={refresh} />
+            )}
+
+            {tab === 'repas' && (
+              <MealsTab weightKg={latestRecord?.weight} stamp={stamp} />
             )}
 
             {tab === 'poids' && (
