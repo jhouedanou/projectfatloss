@@ -8,7 +8,9 @@
  *   - weighIns          : une pesée par document (avec la composition) ;
  *   - fitDays           : un document par mois, totaux par jour ;
  *   - fitSessions       : un document par mois, séances importées ;
+ *   - nutrition         : repas, un document par jour ;
  *   - settings/goal     : poids visé et kilos à perdre par semaine ;
+ *   - settings/meals    : 1 ou 3 repas par jour, objectif de calories ;
  *   - settings/driveSync: lien du dossier Health Sync et clé API ;
  *   - workouts, cardio  : séances de l'ancienne application, lues seulement.
  * Chaque document garde son contenu en texte JSON (champ `json`) : Firestore
@@ -36,6 +38,7 @@ import {
   setWeeklyGoalKg,
 } from './FitStore';
 import { dayKey } from './FitMetrics';
+import { MEAL_SETTINGS_KEY, getMealLogs, getMealSettings, mergeMealLogs } from './Meals';
 
 const WEIGHT_HISTORY_KEY = 'weight_history_data';
 // Anciennes séances : rangées telles quelles, lues par FitStore.
@@ -106,6 +109,9 @@ const commitInChunks = async (writes) => {
 const hasId = (item) => item && item.id !== undefined && item.id !== null && item.id !== '';
 
 const weighDoc = (e) => toDoc(e, { date: e.date || null, weight: e.weight ?? null });
+const mealDayDoc = (day, log) => toDoc(log, { day });
+/** Réglages des repas enregistrés sur cet appareil, ou null s'il n'y en a pas. */
+const storedMealSettings = () => (localStorage.getItem(MEAL_SETTINGS_KEY) ? getMealSettings() : null);
 
 /** Fusion par id (les entrées locales priment en cas d'id identique). */
 const mergeById = (local, remote) => {
@@ -151,6 +157,8 @@ export const syncData = async () => {
         .map(([month, days]) => [userDoc(uid, 'fitDays', month), toDoc(days, { month })]),
       ...Object.entries(sessionsByMonth(getStoredFitSessions()))
         .map(([month, sessions]) => [userDoc(uid, 'fitSessions', month), toDoc(sessions, { month, count: sessions.length })]),
+      ...Object.entries(getMealLogs()).map(([day, log]) => [userDoc(uid, 'nutrition', day), mealDayDoc(day, log)]),
+      ...(storedMealSettings() ? [[userDoc(uid, 'settings', 'meals'), toDoc(storedMealSettings())]] : []),
       ...(goalKg || getWeeklyGoalKg() ? [[userDoc(uid, 'settings', 'goal'), toDoc({ goalKg, weeklyGoalKg: getWeeklyGoalKg() })]] : []),
       ...(getDriveSettings() ? [[userDoc(uid, 'settings', 'driveSync'), toDoc(getDriveSettings())]] : []),
     ];
@@ -199,6 +207,16 @@ export const pushGoal = async (goalKg) => {
   await pushOne('pushGoal', 'settings', 'goal', toDoc({ goalKg: goalKg || null, weeklyGoalKg: getWeeklyGoalKg() }));
 };
 
+/** Envoie les repas d'un jour ('AAAA-MM-JJ'). */
+export const pushMealDay = async (day, log) => {
+  await pushOne('pushMealDay', 'nutrition', day, mealDayDoc(day, log));
+};
+
+/** Envoie les réglages des repas (1 ou 3 repas, objectif de calories). */
+export const pushMealSettings = async (settings) => {
+  await pushOne('pushMealSettings', 'settings', 'meals', toDoc(settings));
+};
+
 /** Envoie le lien du dossier Health Sync et la clé API : ils suivent sur chaque appareil. */
 export const pushDriveSettings = async (settings) => {
   await pushOne('pushDriveSettings', 'settings', 'driveSync', toDoc({
@@ -217,13 +235,14 @@ export const pullData = async () => {
     const user = await requireUser();
     if (!user) return notReady();
 
-    const [weighIns, fitDays, fitSessions, settings, workouts, cardio] = await Promise.all([
+    const [weighIns, fitDays, fitSessions, settings, workouts, cardio, nutrition] = await Promise.all([
       readCollection(user.uid, 'weighIns'),
       readCollection(user.uid, 'fitDays'),
       readCollection(user.uid, 'fitSessions'),
       readCollection(user.uid, 'settings'),
       readCollection(user.uid, 'workouts'),
       readCollection(user.uid, 'cardio'),
+      readCollection(user.uid, 'nutrition'),
     ]);
 
     const weights = mergeById(getWeightEntries(), records(weighIns))
@@ -242,6 +261,15 @@ export const pullData = async () => {
     if (!getGoalKg() && remoteGoal) setGoalKg(remoteGoal);
     const remoteWeekly = settings.find((d) => d.id === 'goal')?.record?.weeklyGoalKg;
     if (!getWeeklyGoalKg() && remoteWeekly) setWeeklyGoalKg(remoteWeekly);
+
+    // Repas : pour un même jour, la version la plus récente gagne.
+    mergeMealLogs(Object.fromEntries(nutrition.map((d) => [decodeURIComponent(d.id), d.record])));
+    // Réglages des repas : les plus récents gagnent.
+    const remoteMeals = settings.find((d) => d.id === 'meals')?.record;
+    if (remoteMeals && typeof remoteMeals === 'object'
+      && String(remoteMeals.updatedAt || '') > String(storedMealSettings()?.updatedAt || '')) {
+      localStorage.setItem(MEAL_SETTINGS_KEY, JSON.stringify(remoteMeals));
+    }
 
     // Dossier Health Sync : ce qui est réglé ici prime, le compte complète.
     const remoteDrive = settings.find((d) => d.id === 'driveSync')?.record;
