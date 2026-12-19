@@ -8,9 +8,9 @@ import {
 import { getAssetPath } from '../utils/paths';
 import GuidedSession, { loadSpeed, speedLabel } from './GuidedSession';
 import {
-  BIKE_CHOICES, BIKE_MET, CARDIO_ACTIVITIES, CIRCUIT_MET, KIND_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL,
+  BIKE_CHOICES, CARDIO_ACTIVITIES, CIRCUIT_MET, KIND_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL,
   activityKcal, circuitMinutes, circuitSeconds, clampGoal, clockLabel, dailyDeficit, dayPlan, daySchedule, goalChoices,
-  minutesFor, parseClock,
+  cardioRate, cardioRates, minutesAtRate, parseClock,
 } from '../services/Plan';
 import { REST_TIPS, dayProgram } from '../data/week';
 import { dayKey } from '../services/FitMetrics';
@@ -150,7 +150,10 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   // Complément visé : des minutes de vélo, réglées d'office par l'intensité.
   // Jour de repos : rien de visé, sauf choix fait à la main.
   const chosenBike = progress.bikeMinutes ?? (program.rest ? 0 : intensity.bikeMinutes);
-  const targetKcal = activityKcal(BIKE_MET, chosenBike, weightKg);
+  // kcal par minute de chaque activité : mesurées sur les séances lues dans Health, sinon estimées.
+  const rates = useMemo(() => cardioRates(sessions), [sessions]);
+  const rateOf = (activity) => cardioRate(activity, weightKg, rates);
+  const targetKcal = Math.round(rateOf(CARDIO_ACTIVITIES[0]) * chosenBike);
 
   const plannedMinutes = circuit ? circuitMinutes(circuit, stationRest) : 0;
   const doneMinutes = circuitDone ? todaySessions.find((s) => String(s.id) === circuitId).minutes : plannedMinutes;
@@ -203,7 +206,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
     const chosen = progress.cardioMinutes?.[activity.key];
     if (chosen) return chosen;
     // Complément déjà atteint : une courte séance en plus, au choix.
-    const needed = minutesFor(leftComplement, activity.met, weightKg) || CARDIO_EXTRA;
+    const needed = minutesAtRate(leftComplement, rateOf(activity)) || CARDIO_EXTRA;
     return Math.min(CARDIO_MAX, needed);
   };
 
@@ -234,7 +237,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
       startMs: endMs - minutes * 60000,
       endMs,
       minutes,
-      kcal: activityKcal(activity.met, minutes, weightKg),
+      kcal: Math.round(rateOf(activity) * minutes),
       km: null,
       source: 'app',
       hcType: activity.hcType,
@@ -577,8 +580,9 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
           {cardioList.map((activity) => {
             const own = ownCardio(activity.key);
             const minutes = own ? own.minutes : cardioMinutes(activity);
-            const forComplement = minutesFor(leftComplement, activity.met, weightKg);
-            const forDeficit = minutesFor(leftDeficit, activity.met, weightKg);
+            const forComplement = minutesAtRate(leftComplement, rateOf(activity));
+            const forDeficit = minutesAtRate(leftDeficit, rateOf(activity));
+            const measured = rates[activity.key];
             return (
               <li key={activity.key} className={own ? 'done' : ''}>
                 <div className="se-cardio-head">
@@ -586,6 +590,11 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
                     <strong>{activity.label}</strong>
                     {activity === advised && <em className="se-advised">Conseillé aujourd'hui</em>}
                     <span>{activity.hint}</span>
+                    <span className="se-cardio-rate">
+                      {measured
+                        ? `${fmt(measured.perMinute, 1)} kcal par minute, d'après ${measured.count > 1 ? `vos ${measured.count} dernières séances` : 'votre dernière séance'} dans Health`
+                        : `Environ ${fmt(rateOf(activity), 1)} kcal par minute (estimation : aucune séance lue dans Health)`}
+                    </span>
                   </div>
                   {!own && (
                     <div className="se-cardio-need">
@@ -611,7 +620,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
                     <span className="se-box">{own && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
                     <span>
                       {own ? `Fait : ${own.minutes} min` : 'Fait'}
-                      <small> · environ {fmt(own ? sessionKcal(own) : activityKcal(activity.met, minutes, weightKg))} kcal</small>
+                      <small> · environ {fmt(own ? sessionKcal(own) : Math.round(rateOf(activity) * minutes))} kcal</small>
                     </span>
                   </button>
                 </div>
@@ -620,7 +629,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
           })}
         </ul>
         <p className="db-caption">
-          Estimations prudentes pour {fmt(weightKg, 1)} kg, effort modéré. La boxe VR est estimée d'après une étude sur une autre app de boxe en réalité virtuelle.
+          Les minutes viennent de vos séances lues dans Health (8 dernières de 10 min ou plus, sur 90 jours). Sans séance : estimation prudente pour {fmt(weightKg, 1)} kg, effort modéré ; la boxe VR est estimée d'après une étude sur une autre app de boxe en réalité virtuelle.
         </p>
       </section>
 
