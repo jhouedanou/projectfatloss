@@ -325,9 +325,23 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
             {circuitDone ? (
               <p className="se-done"><Check size={18} strokeWidth={3} aria-hidden="true" /> Circuit fait aujourd'hui.</p>
             ) : (
-              <button type="button" className="db-btn primary se-guided" onClick={() => setGuided(true)}>
-                <Play size={20} aria-hidden="true" /> Commencer la séance guidée
-              </button>
+              <>
+                <label className="se-light">
+                  <input
+                    type="checkbox"
+                    checked={!!light}
+                    disabled={running}
+                    onChange={(event) => save({ light: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Jour de fatigue</strong>
+                    Mêmes exercices, tout avec des haltères de {LIGHT_KG} kg.
+                  </span>
+                </label>
+                <button type="button" className="db-btn primary se-guided" onClick={() => setGuided(true)}>
+                  <Play size={20} aria-hidden="true" /> Commencer la séance guidée
+                </button>
+              </>
             )}
           </>
         ) : (
@@ -361,7 +375,7 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
           <>
             {!circuitDone && (
               <details className="se-adapt">
-                <summary>Changer de circuit, pause, jour de fatigue</summary>
+                <summary>Changer de circuit, régler la pause</summary>
             <div className="se-pick">
                 <label htmlFor="se-pick">Changer de circuit</label>
                 <select
@@ -394,18 +408,6 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
                     ))}
                   </div>
                 </div>
-                <label className="se-light">
-                  <input
-                    type="checkbox"
-                    checked={!!light}
-                    disabled={running}
-                    onChange={(event) => save({ light: event.target.checked })}
-                  />
-                  <span>
-                    <strong>Jour de fatigue</strong>
-                    Mêmes exercices, tout avec des haltères de {LIGHT_KG} kg.
-                  </span>
-                </label>
               </details>
             )}
             <p className="se-focus">{circuit.focus}. {stationRest} s entre deux exercices, {roundRest(stationRest)} s entre deux tours.</p>
