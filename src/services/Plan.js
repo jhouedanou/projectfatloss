@@ -60,17 +60,17 @@ export const DEFAULT_BIKE_MINUTES = 30;
  *     PowerBeats VR : la valeur sert d'estimation ;
  *   - HIIT sans sauts, effort modéré : 7 (Compendium 2024, 02210) ;
  *   - rameur, moins de 100 W, effort modéré : 5 (02071) ;
- *   - elliptique, effort modéré : 5 (02048) ;
- *   - marche rapide, 5,6 à 6,2 km/h : 4,8 (17200).
+ *   - elliptique, effort modéré : 5 (02048).
+ * Ces valeurs servent tant qu'aucune séance de l'activité n'est lue dans Health
+ * (voir cardioRates). `match` : mots qui rattachent une séance importée.
  * `kind` : famille des statistiques ; `hcType` : type écrit dans Health Connect.
  */
 export const CARDIO_ACTIVITIES = [
   { key: 'bike', label: "Vélo d'appartement", hint: 'Ou vélo dehors', met: BIKE_MET, kind: 'bike', hcType: 'bike' },
-  { key: 'boxing', label: 'Boxe et combat VR', hint: 'Thrill of the Fight, Creed, Boxing Underdog, Punch Fit, Les Mills Bodycombat, PowerBeats VR', met: 7.6, kind: 'other', hcType: 'boxing' },
-  { key: 'hiit', label: 'HIIT sans sauts', hint: 'Fractionné, effort modéré', met: 7, kind: 'other', hcType: 'hiit' },
-  { key: 'rowing', label: 'Rameur', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'rowing' },
-  { key: 'elliptical', label: 'Elliptique', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'elliptical' },
-  { key: 'walk', label: 'Marche rapide', hint: '5,5 à 6 km/h', met: 4.8, kind: 'walk', hcType: 'walk' },
+  { key: 'boxing', label: 'Boxe et combat VR', hint: 'Thrill of the Fight, Creed, Boxing Underdog, Punch Fit, Les Mills Bodycombat, PowerBeats VR', met: 7.6, kind: 'other', hcType: 'boxing', match: /box|fight|creed|combat|punch|powerbeats/i },
+  { key: 'hiit', label: 'HIIT sans sauts', hint: 'Fractionné, effort modéré', met: 7, kind: 'other', hcType: 'hiit', match: /hiit|fractionn|interval|circuit intense/i },
+  { key: 'rowing', label: 'Rameur', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'rowing', match: /rameur|aviron|row/i },
+  { key: 'elliptical', label: 'Elliptique', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'elliptical', match: /ellipt/i },
 ];
 
 /** Repère d'effort d'une séance venue d'ailleurs, quand elle n'a pas ses kcal. */
@@ -89,6 +89,65 @@ export function minutesFor(kcal, met, weightKg) {
   const perMinute = ((met - 1) * 3.5 * weightKg) / 200;
   // activityKcal arrondit à la kcal : on cherche la plus petite durée qui
   // atteint `kcal` une fois arrondie (30 min de vélo couvrent 30 min de vélo).
+  return Math.max(1, Math.ceil((kcal - 0.5) / perMinute));
+}
+
+// ── Rythme réel, d'après les séances lues dans Health ────────────────
+
+const RATE_DAYS = 90;
+const RATE_SESSIONS = 8;
+const RATE_MIN_MINUTES = 10;
+// kcal par minute plausibles : en dehors, la séance est mal mesurée.
+const RATE_MIN = 2;
+const RATE_MAX = 30;
+
+/** Activité de la liste à laquelle une séance importée correspond, ou null. */
+export function cardioKeyOf(session) {
+  if (session.kind === 'bike') return 'bike';
+  const text = `${session.label || ''} ${session.title || ''} ${session.app || ''}`;
+  return CARDIO_ACTIVITIES.find((a) => a.match && a.match.test(text))?.key || null;
+}
+
+/**
+ * kcal par minute de chaque activité, d'après les séances venues de Health
+ * (Health Connect, Google Fit, Health Sync) : médiane des 8 dernières séances
+ * de 10 min ou plus, sur 90 jours. Les séances cochées dans l'app ne comptent
+ * pas : leurs calories sont déjà une estimation.
+ * @returns {Object<string, { perMinute: number, count: number }>}
+ */
+export function cardioRates(sessions, now = Date.now()) {
+  const byKey = {};
+  [...(sessions || [])]
+    .sort((a, b) => b.startMs - a.startMs)
+    .forEach((s) => {
+      if (s.source === 'app' || String(s.id).startsWith('app-')) return;
+      const minutes = Number(s.minutes);
+      const kcal = Number(s.kcal);
+      if (!(minutes >= RATE_MIN_MINUTES) || !(kcal > 0) || now - s.startMs > RATE_DAYS * 86400000) return;
+      const rate = kcal / minutes;
+      if (rate < RATE_MIN || rate > RATE_MAX) return;
+      const key = cardioKeyOf(s);
+      if (!key) return;
+      const list = (byKey[key] = byKey[key] || []);
+      if (list.length < RATE_SESSIONS) list.push(rate);
+    });
+  const rates = {};
+  Object.entries(byKey).forEach(([key, list]) => {
+    const sorted = [...list].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    rates[key] = { perMinute: median, count: sorted.length };
+  });
+  return rates;
+}
+
+/** kcal par minute d'une activité : mesurées si des séances existent, sinon estimées. */
+export const cardioRate = (activity, weightKg, rates = {}) =>
+  rates[activity.key]?.perMinute || ((activity.met - 1) * 3.5 * weightKg) / 200;
+
+/** Minutes pour brûler `kcal` à `perMinute` kcal par minute, arrondies au-dessus. */
+export function minutesAtRate(kcal, perMinute) {
+  if (!(kcal > 0) || !(perMinute > 0)) return 0;
   return Math.max(1, Math.ceil((kcal - 0.5) / perMinute));
 }
 
