@@ -5,5 +5,5 @@
     <string name="package_name">com.houedanou.fatloss</string>
     <string name="custom_url_scheme">com.houedanou.fatloss</string>
     <string name="widget_stats_label">Statistiques</string>
-    <string name="widget_stats_description">Poids, graisse, activité et circuit du jour</string>
+    <string name="widget_stats_description">Poids, graisse, jours d\'exercice, activité et circuit du jour</string>
 </resources>

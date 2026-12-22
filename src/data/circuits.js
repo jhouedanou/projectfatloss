@@ -50,6 +50,8 @@ export const ILLUSTRATIONS = {
 const reps = (illustration, name, load, tip, count = 12) => ({ name, load, tip, illustration, reps: count, seconds: REPS_SECONDS });
 const timed = (illustration, name, load, tip, seconds = 40) => ({ name, load, tip, illustration, reps: null, seconds });
 
+const VERTICAL_CRUNCH = 'Sur le tapis, jambes levées vers le plafond, haltère contre la poitrine, décollez les épaules, bas du dos au sol. Pliez les genoux si ça tire.';
+
 /** Indexés par jour de la semaine : 0 = lundi … 5 = samedi ; pas de circuit le dimanche. */
 export const CIRCUITS = [
   {
@@ -66,14 +68,14 @@ export const CIRCUITS = [
   },
   {
     name: 'Poussée',
-    focus: 'Épaules, pectoraux, triceps',
+    focus: 'Épaules, pectoraux, triceps, ventre',
     rounds: 4,
     exercises: [
       reps('shoulders', 'Développé militaire', BAR, 'Debout, gainé, poussez la barre au-dessus de la tête sans cambrer.'),
       reps('chest', 'Développé couché haltères', 'Haltères 2 × 15 kg', 'Sur le banc, descendez les haltères au niveau de la poitrine.'),
       reps('shoulders', 'Élévations latérales', 'Haltères 2 × 5 kg', 'Bras presque tendus, montez jusqu\'aux épaules, descendez lentement.'),
       reps('arms', 'Extension des triceps', 'Haltère 10 kg', 'Haltère tenu à deux mains derrière la tête, tendez les bras.'),
-      timed('cardio', 'Boxe avec haltères', 'Haltères 2 × 5 kg', 'Directs devant vous, rapides, pieds au sol, ventre serré.'),
+      reps('abs', 'Crunch vertical', 'Haltère 5 kg', VERTICAL_CRUNCH, 15),
     ],
   },
   {
@@ -130,9 +132,9 @@ const BIKE = "Vélo d'appartement";
 
 /**
  * Circuits en plus, sans jour fixe : on les choisit dans l'onglet Séance à la
- * place du circuit du jour. Tout debout : aux haltères (le premier est l'ancien
+ * place du circuit du jour. Aux haltères (le premier est l'ancien
  * circuit du dimanche), au gilet lesté avec poids de chevilles et de main ; le
- * dernier mêle vélo, cardio sans sauts et musculation.
+ * dernier mêle vélo et musculation.
  */
 export const EXTRA_CIRCUITS = [
   {
@@ -205,16 +207,16 @@ export const EXTRA_CIRCUITS = [
     ],
   },
   {
-    // Par tour : 4 min de vélo en deux blocs, 1 exercice de cardio, 4 de muscu.
+    // Par tour : 4 min de vélo en deux blocs, 5 exercices de muscu.
     // 3 tours, pause de 5 s : environ 27 min.
     name: 'Vélo, cardio et muscu',
-    focus: 'Vélo, cardio sans sauts, tout le corps',
+    focus: 'Vélo, tout le corps',
     rounds: 3,
     exercises: [
       timed('cardio', BIKE, BIKE, 'Rythme soutenu : vous pouvez parler, pas chanter. Gardez le vélo à côté des haltères.', 120),
       reps('legs', 'Squat gobelet', 'Haltère 15 kg', 'Haltère contre la poitrine, descendez buste droit, coudes entre les genoux.'),
       reps('back', 'Rowing haltères penché', 'Haltères 2 × 15 kg', 'Buste penché, dos plat, tirez les deux haltères vers les hanches.'),
-      timed('cardio', 'Boxe avec haltères', 'Haltères 2 × 5 kg', 'Directs devant vous, rapides, pieds au sol, ventre serré.'),
+      reps('abs', 'Crunch vertical', 'Haltère 5 kg', VERTICAL_CRUNCH, 15),
       timed('cardio', BIKE, BIKE, 'Un peu plus vite que le premier bloc, sans être à bout de souffle.', 120),
       reps('chest', 'Développé couché haltères', 'Haltères 2 × 15 kg', 'Sur le banc, descendez les haltères au niveau de la poitrine.'),
       reps('shoulders', 'Presse alternée aux haltères', 'Haltères 2 × 10 kg', 'Haltères aux épaules, poussez un bras au-dessus de la tête, puis l\'autre, sans pencher le buste.'),
