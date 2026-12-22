@@ -48,6 +48,7 @@ export function onOpenTab(handler) {
 
 /**
  * Textes du widget du bureau.
- * @param {{ weight, weightDetail, fat, fatDetail, day, activity, circuits, circuitDoneDay }} texts - tous des textes
+ * @param {{ weight, weightDetail, fat, fatDetail, day, activity, circuits, circuitDoneDay, exerciseDays, exerciseGoal }} texts - tous des textes ;
+ *   exerciseDays : jours d'exercice des 30 derniers jours, séparés par « | »
  */
 export const updateStatsWidget = (texts) => (available() ? quiet(DeviceSurfaces.updateWidget(texts)) : Promise.resolve());

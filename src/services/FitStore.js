@@ -243,6 +243,18 @@ export function setGoalKg(kg) {
   }
 }
 
+const EXERCISE_DAYS_KEY = 'fit_exercise_days_goal';
+export const EXERCISE_DAYS_CHOICES = [2, 3, 4, 5, 6];
+const DEFAULT_EXERCISE_DAYS = 5;
+
+/** Jours d'exercice visés par semaine, ou null si rien n'est réglé. */
+export function getStoredExerciseDaysGoal() {
+  const value = Number(read(EXERCISE_DAYS_KEY, null));
+  return EXERCISE_DAYS_CHOICES.includes(value) ? value : null;
+}
+export const getExerciseDaysGoal = () => getStoredExerciseDaysGoal() || DEFAULT_EXERCISE_DAYS;
+export const setExerciseDaysGoal = (days) => write(EXERCISE_DAYS_KEY, Number(days));
+
 /** Kilos à perdre par semaine, ou null si rien n'est réglé. */
 export function getWeeklyGoalKg() {
   const value = Number(read(WEEKLY_GOAL_KEY, null));

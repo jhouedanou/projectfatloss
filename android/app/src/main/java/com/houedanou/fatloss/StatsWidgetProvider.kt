@@ -10,7 +10,7 @@ import android.widget.RemoteViews
 import java.time.LocalDate
 
 /**
- * Widget du bureau : poids et tendance, graisse, activité du jour, circuit du
+ * Widget du bureau : poids et tendance, graisse, jours d'exercice, activité du jour, circuit du
  * jour. Il ne lit rien lui-même : l'application lui donne ses textes à chaque
  * ouverture et à chaque synchronisation (DeviceSurfacesPlugin.updateWidget).
  * Un toucher ouvre l'application sur l'onglet Séance.
@@ -24,7 +24,7 @@ class StatsWidgetProvider : AppWidgetProvider() {
     companion object {
         const val PREFS = "widget_stats"
         /** Textes fournis par l'application. `circuits` : 7 noms séparés par « | », lundi d'abord. */
-        val KEYS = listOf("weight", "weightDetail", "fat", "fatDetail", "day", "activity", "circuits", "circuitDoneDay")
+        val KEYS = listOf("weight", "weightDetail", "fat", "fatDetail", "day", "activity", "circuits", "circuitDoneDay", "exerciseDays", "exerciseGoal")
 
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -49,11 +49,21 @@ class StatsWidgetProvider : AppWidgetProvider() {
                 else -> "$circuitName · à faire"
             }
 
+            // Jours d'exercice : comptés ici, pour rester justes quand le jour ou la semaine change.
+            val exerciseDays = (prefs.getString("exerciseDays", "") ?: "").split("|").filter { it.isNotEmpty() }
+            val monday = today.minusDays((today.dayOfWeek.value - 1).toLong()).toString()
+            val monthStart = today.minusDays(29).toString()
+            val weekCount = exerciseDays.count { it >= monday }
+            val monthCount = exerciseDays.count { it >= monthStart }
+            val goal = prefs.getString("exerciseGoal", "")?.toIntOrNull()
+
             val views = RemoteViews(context.packageName, R.layout.widget_stats)
             views.setTextViewText(R.id.widget_weight, text("weight", "—"))
             views.setTextViewText(R.id.widget_weight_detail, text("weightDetail", "Aucune pesée"))
             views.setTextViewText(R.id.widget_fat, text("fat", "—"))
             views.setTextViewText(R.id.widget_fat_detail, text("fatDetail", "Graisse non mesurée"))
+            views.setTextViewText(R.id.widget_exercise, if (goal != null) "$weekCount/$goal j" else "$weekCount j")
+            views.setTextViewText(R.id.widget_exercise_detail, "cette semaine\n$monthCount j sur 30")
             views.setTextViewText(
                 R.id.widget_activity,
                 if (isToday) text("activity", "Rien d'enregistré aujourd'hui") else "Ouvrez l'application pour l'activité du jour"

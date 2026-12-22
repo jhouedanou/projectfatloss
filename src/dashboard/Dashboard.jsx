@@ -9,7 +9,7 @@ import {
   fatMassKg, grainFor, projectGoalDate, relativeChange, summarize, weekStart, weeklyTable, weightSeries,
   weightSlopePerWeek,
 } from '../services/FitMetrics';
-import { getAllSessions, getFitDays, getGoalKg, getWeeklyGoalKg, setGoalKg } from '../services/FitStore';
+import { getAllSessions, getExerciseDaysGoal, getFitDays, getGoalKg, getWeeklyGoalKg, setGoalKg } from '../services/FitStore';
 import { DEFAULT_WEEKLY_GOAL } from '../services/Plan';
 import { addWeightRecord, deleteWeightRecord, getWeightHistory } from '../services/WeightStorage';
 import { isHealthConnectApp } from '../services/HealthConnect';
@@ -18,6 +18,10 @@ import {
 } from './charts';
 import { ScaleImport } from './ScaleImport';
 import WeekSummary from './WeekSummary';
+import WeeklyGoal from './WeeklyGoal';
+import { AppleHealthReceived } from './AppleHealth';
+import { readAppleHealthHash, saveAppleHealth } from '../services/AppleHealth';
+import { recentExerciseDays } from '../services/ExerciseGoal';
 import WeightSummary from './WeightSummary';
 import Sources from './Sources';
 import SessionTab from './SessionTab';
@@ -109,8 +113,12 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
   const [allSessions, setAllSessions] = useState(false);
   // Onglet courant, lu dans l'adresse : le bouton Retour revient à l'onglet d'avant.
   const [tab, setTab] = useState(() => tabFromHash(window.location.hash));
+  // Mesures envoyées par un raccourci iPhone (« #sante?… »), en attente d'un appui.
+  const [received, setReceived] = useState(() => readAppleHealthHash(window.location.hash));
   useEffect(() => {
     const onHash = () => {
+      const measures = readAppleHealthHash(window.location.hash);
+      if (measures) setReceived(measures);
       setTab(tabFromHash(window.location.hash));
       window.scrollTo(0, 0);
     };
@@ -279,6 +287,8 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
       // 7 noms, lundi d'abord ; le dimanche, « Repos » (programme de la semaine).
       circuits: WEEK.map((day, i) => (day.rest ? 'Repos' : CIRCUITS[i]?.name || '')).join('|'),
       circuitDoneDay: data.sessions.some((s) => String(s.id) === `app-circuit-${today}`) ? today : '',
+      exerciseDays: recentExerciseDays(data.days, data.sessions, today).join('|'),
+      exerciseGoal: String(getExerciseDaysGoal()),
     });
   }, [points, data, today]);
 
@@ -317,8 +327,20 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
     event.preventDefault();
     const value = Number(String(goalDraft).replace(',', '.'));
     setGoalKg(value);
-    import('../services/SyncService').then(({ pushGoal }) => pushGoal(getGoalKg())).catch(() => {});
+    import('../services/SyncService').then(({ pushGoal }) => pushGoal()).catch(() => {});
     setEditGoal(false);
+    refresh();
+  };
+
+  /** Ferme la carte « Apple Santé » et retire les mesures de l'adresse. */
+  const closeReceived = () => {
+    setReceived(null);
+    if (window.location.hash.startsWith('#sante')) window.history.replaceState(null, '', '#resume');
+  };
+  const saveReceived = () => {
+    saveAppleHealth(received);
+    closeReceived();
+    setNote({ tone: 'ok', text: 'Mesures d\'Apple Santé enregistrées.' });
     refresh();
   };
 
@@ -335,6 +357,8 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
           <button type="button" className="db-link" onClick={() => setNote(null)}>Fermer</button>
         </div>
       )}
+
+      {received && <AppleHealthReceived data={received} onSave={saveReceived} onDismiss={closeReceived} />}
 
       {/* Pas encore d'activité : dire d'où elle vient et quoi faire */}
       {tab === 'resume' && !hasActivity && (
@@ -383,6 +407,7 @@ export default function Dashboard({ dataVersion, onSync, onGoogleFit, onLogin, s
         <>
           {tab === 'resume' ? (
             <>
+              <WeeklyGoal days={data.days} sessions={data.sessions} today={today} onChange={refresh} />
               <WeightSummary
                 points={points}
                 latestRecord={latestRecord}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AppleHealthSource } from './AppleHealth';
 import { Cloud, FolderOpen, HeartPulse, Smartphone } from 'lucide-react';
 import { getDriveSettings, importFromDrive, parseFolderIds, setDriveSettings } from '../services/DriveImport';
 import { importFromGoogleHealth } from '../services/GoogleHealth';
@@ -181,6 +182,8 @@ export default function Sources({ run, busy, onSync, onGoogleFit, signedIn, acco
             <button type="button" className="db-btn small" onClick={readGoogleHealth} disabled={busy}>{sources.googleHealth ? (sources.googleHealth.ok ? 'Relire' : 'Réessayer') : 'Connecter'}</button>
           </li>
         )}
+
+        {!isHealthConnectApp() && <AppleHealthSource />}
 
         {onGoogleFit && (
           <li>

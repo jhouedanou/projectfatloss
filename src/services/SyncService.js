@@ -9,7 +9,7 @@
  *   - fitDays           : un document par mois, totaux par jour ;
  *   - fitSessions       : un document par mois, séances importées ;
  *   - nutrition         : repas, un document par jour ;
- *   - settings/goal     : poids visé et kilos à perdre par semaine ;
+ *   - settings/goal     : poids visé, kilos à perdre et jours d'exercice par semaine ;
  *   - settings/meals    : 1 ou 3 repas par jour, objectif de calories ;
  *   - settings/driveSync: lien du dossier Health Sync et clé API ;
  *   - workouts, cardio  : séances de l'ancienne application, lues seulement.
@@ -29,12 +29,14 @@ import { getCurrentUser } from './AuthService';
 import { getWeightEntries } from './WeightStorage';
 import {
   getGoalKg,
+  getStoredExerciseDaysGoal,
   getWeeklyGoalKg,
   getStoredFitDays,
   getStoredFitSessions,
   mergeFitDays,
   mergeFitSessions,
   setGoalKg,
+  setExerciseDaysGoal,
   setWeeklyGoalKg,
 } from './FitStore';
 import { dayKey } from './FitMetrics';
@@ -109,6 +111,11 @@ const commitInChunks = async (writes) => {
 const hasId = (item) => item && item.id !== undefined && item.id !== null && item.id !== '';
 
 const weighDoc = (e) => toDoc(e, { date: e.date || null, weight: e.weight ?? null });
+const goalRecord = () => ({
+  goalKg: getGoalKg(),
+  weeklyGoalKg: getWeeklyGoalKg(),
+  exerciseDays: getStoredExerciseDaysGoal(),
+});
 const mealDayDoc = (day, log) => toDoc(log, { day });
 /** Réglages des repas enregistrés sur cet appareil, ou null s'il n'y en a pas. */
 const storedMealSettings = () => (localStorage.getItem(MEAL_SETTINGS_KEY) ? getMealSettings() : null);
@@ -149,7 +156,6 @@ export const syncData = async () => {
     const user = await requireUser();
     if (!user) return notReady();
     const { uid } = user;
-    const goalKg = getGoalKg();
 
     const writes = [
       ...getWeightEntries().filter(hasId).map((e) => [userDoc(uid, 'weighIns', e.id), weighDoc(e)]),
@@ -159,7 +165,7 @@ export const syncData = async () => {
         .map(([month, sessions]) => [userDoc(uid, 'fitSessions', month), toDoc(sessions, { month, count: sessions.length })]),
       ...Object.entries(getMealLogs()).map(([day, log]) => [userDoc(uid, 'nutrition', day), mealDayDoc(day, log)]),
       ...(storedMealSettings() ? [[userDoc(uid, 'settings', 'meals'), toDoc(storedMealSettings())]] : []),
-      ...(goalKg || getWeeklyGoalKg() ? [[userDoc(uid, 'settings', 'goal'), toDoc({ goalKg, weeklyGoalKg: getWeeklyGoalKg() })]] : []),
+      ...(Object.values(goalRecord()).some(Boolean) ? [[userDoc(uid, 'settings', 'goal'), toDoc(goalRecord())]] : []),
       ...(getDriveSettings() ? [[userDoc(uid, 'settings', 'driveSync'), toDoc(getDriveSettings())]] : []),
     ];
 
@@ -202,9 +208,9 @@ export const deleteRemoteWeighIn = async (clientId) => {
   }
 };
 
-/** Envoie le poids visé. */
-export const pushGoal = async (goalKg) => {
-  await pushOne('pushGoal', 'settings', 'goal', toDoc({ goalKg: goalKg || null, weeklyGoalKg: getWeeklyGoalKg() }));
+/** Envoie les objectifs : poids visé, kilos et jours d'exercice par semaine. */
+export const pushGoal = async () => {
+  await pushOne('pushGoal', 'settings', 'goal', toDoc(goalRecord()));
 };
 
 /** Envoie les repas d'un jour ('AAAA-MM-JJ'). */
@@ -261,6 +267,8 @@ export const pullData = async () => {
     if (!getGoalKg() && remoteGoal) setGoalKg(remoteGoal);
     const remoteWeekly = settings.find((d) => d.id === 'goal')?.record?.weeklyGoalKg;
     if (!getWeeklyGoalKg() && remoteWeekly) setWeeklyGoalKg(remoteWeekly);
+    const remoteDays = settings.find((d) => d.id === 'goal')?.record?.exerciseDays;
+    if (!getStoredExerciseDaysGoal() && remoteDays) setExerciseDaysGoal(remoteDays);
 
     // Repas : pour un même jour, la version la plus récente gagne.
     mergeMealLogs(Object.fromEntries(nutrition.map((d) => [decodeURIComponent(d.id), d.record])));
