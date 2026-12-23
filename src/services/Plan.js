@@ -60,9 +60,11 @@ export const DEFAULT_BIKE_MINUTES = 30;
  *     PowerBeats VR : la valeur sert d'estimation ;
  *   - HIIT sans sauts, effort modéré : 7 (Compendium 2024, 02210) ;
  *   - rameur, moins de 100 W, effort modéré : 5 (02071) ;
- *   - elliptique, effort modéré : 5 (02048).
+ *   - elliptique, effort modéré : 5 (02048) ;
+ *   - marche rapide, 5,6 à 6,2 km/h : 4,8 (17200).
  * Ces valeurs servent tant qu'aucune séance de l'activité n'est lue dans Health
  * (voir cardioRates). `match` : mots qui rattachent une séance importée.
+ * `always` : toujours visible dans la liste, même un jour où une autre est conseillée.
  * `kind` : famille des statistiques ; `hcType` : type écrit dans Health Connect.
  */
 export const CARDIO_ACTIVITIES = [
@@ -71,6 +73,7 @@ export const CARDIO_ACTIVITIES = [
   { key: 'hiit', label: 'HIIT sans sauts', hint: 'Fractionné, effort modéré', met: 7, kind: 'other', hcType: 'hiit', match: /hiit|fractionn|interval|circuit intense/i },
   { key: 'rowing', label: 'Rameur', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'rowing', match: /rameur|aviron|row/i },
   { key: 'elliptical', label: 'Elliptique', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'elliptical', match: /ellipt/i },
+  { key: 'walk', label: 'Marche', hint: 'Marche rapide, 5,5 à 6 km/h', met: 4.8, kind: 'walk', hcType: 'walk', match: /march|randonn|walk/i, always: true },
 ];
 
 /** Repère d'effort d'une séance venue d'ailleurs, quand elle n'a pas ses kcal. */

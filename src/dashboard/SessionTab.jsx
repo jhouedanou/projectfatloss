@@ -252,8 +252,8 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
     onChange();
   };
 
-  // Visibles d'abord : l'activité conseillée et celles déjà faites. Sans conseil (repos), toutes.
-  const mainCardio = advised ? cardioList.filter((a) => a === advised || ownCardio(a.key)) : cardioList;
+  // Visibles d'abord : l'activité conseillée, la marche et celles déjà faites. Sans conseil (repos), toutes.
+  const mainCardio = advised ? cardioList.filter((a) => a === advised || a.always || ownCardio(a.key)) : cardioList;
   const otherCardio = cardioList.filter((a) => !mainCardio.includes(a));
 
   /** Une activité de la liste : minutes conseillées, réglage, case « Fait ». */
