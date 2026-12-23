@@ -13,6 +13,11 @@ export const DAY_MS = 86400000;
 
 /** Familles de séances, dans l'ordre fixe des couleurs et des légendes. */
 export const KINDS = ['bike', 'strength', 'walk', 'other'];
+
+/** Marche ou randonnée ; la course est dans la même famille, mais ce n'est pas une marche. */
+export const isWalk = (session) => session.kind === 'walk' && /march|randonn/i.test(session.label || '');
+/** Une marche mesurée d'au moins cette durée remplace la case « Marche » cochée ce jour-là. */
+export const REAL_WALK_MINUTES = 15;
 export const KIND_LABELS = {
   bike: 'Vélo',
   strength: 'Musculation',

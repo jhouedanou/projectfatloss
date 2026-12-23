@@ -12,6 +12,7 @@
  *     2024, effort modéré ; boxe VR : étude JMIR Serious Games 2024).
  */
 
+import { isWalk } from './FitMetrics';
 import { STATION_REST, WARMUP_SECONDS, roundRest } from '../data/circuits';
 
 export const KCAL_PER_KG = 7700;
@@ -73,7 +74,7 @@ export const CARDIO_ACTIVITIES = [
   { key: 'hiit', label: 'HIIT sans sauts', hint: 'Fractionné, effort modéré', met: 7, kind: 'other', hcType: 'hiit', match: /hiit|fractionn|interval|circuit intense/i },
   { key: 'rowing', label: 'Rameur', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'rowing', match: /rameur|aviron|row/i },
   { key: 'elliptical', label: 'Elliptique', hint: 'Effort modéré', met: 5, kind: 'other', hcType: 'elliptical', match: /ellipt/i },
-  { key: 'walk', label: 'Marche', hint: 'Marche rapide, 5,5 à 6 km/h', met: 4.8, kind: 'walk', hcType: 'walk', match: /march|randonn|walk/i, always: true },
+  { key: 'walk', label: 'Marche', hint: 'Marche rapide, 5,5 à 6 km/h', met: 4.8, kind: 'walk', hcType: 'walk', always: true },
 ];
 
 /** Repère d'effort d'une séance venue d'ailleurs, quand elle n'a pas ses kcal. */
@@ -104,9 +105,22 @@ const RATE_MIN_MINUTES = 10;
 const RATE_MIN = 2;
 const RATE_MAX = 30;
 
+/** MET de la marche selon la vitesse (Compendium 2024 : 17170, 17190, 17200, 17220). */
+const WALK_METS = [[6.4, 5.5], [5.6, 4.8], [4.5, 3.8], [0, 3]];
+
+/** kcal d'une séance : celles mesurées, sinon estimées (marche : d'après sa vitesse). */
+export function sessionKcal(session, weightKg) {
+  if (Number(session.kcal) > 0) return Number(session.kcal);
+  const minutes = Number(session.minutes) || 0;
+  const speed = isWalk(session) && minutes > 0 ? (Number(session.km) || 0) / (minutes / 60) : 0;
+  const met = speed > 0 ? WALK_METS.find(([from]) => speed >= from)[1] : KIND_MET[session.kind] || KIND_MET.other;
+  return activityKcal(met, minutes, weightKg);
+}
+
 /** Activité de la liste à laquelle une séance importée correspond, ou null. */
 export function cardioKeyOf(session) {
   if (session.kind === 'bike') return 'bike';
+  if (session.kind === 'walk') return isWalk(session) ? 'walk' : null;
   const text = `${session.label || ''} ${session.title || ''} ${session.app || ''}`;
   return CARDIO_ACTIVITIES.find((a) => a.match && a.match.test(text))?.key || null;
 }
@@ -115,17 +129,18 @@ export function cardioKeyOf(session) {
  * kcal par minute de chaque activité, d'après les séances venues de Health
  * (Health Connect, Google Fit, Health Sync) : médiane des 8 dernières séances
  * de 10 min ou plus, sur 90 jours. Les séances cochées dans l'app ne comptent
- * pas : leurs calories sont déjà une estimation.
+ * pas : leurs calories sont déjà une estimation. Une marche sans calories mais
+ * avec sa distance compte aussi, d'après sa vitesse.
  * @returns {Object<string, { perMinute: number, count: number }>}
  */
-export function cardioRates(sessions, now = Date.now()) {
+export function cardioRates(sessions, weightKg = 0, now = Date.now()) {
   const byKey = {};
   [...(sessions || [])]
     .sort((a, b) => b.startMs - a.startMs)
     .forEach((s) => {
       if (s.source === 'app' || String(s.id).startsWith('app-')) return;
       const minutes = Number(s.minutes);
-      const kcal = Number(s.kcal);
+      const kcal = Number(s.kcal) || (isWalk(s) && s.km > 0 ? sessionKcal(s, weightKg) : 0);
       if (!(minutes >= RATE_MIN_MINUTES) || !(kcal > 0) || now - s.startMs > RATE_DAYS * 86400000) return;
       const rate = kcal / minutes;
       if (rate < RATE_MIN || rate > RATE_MAX) return;
