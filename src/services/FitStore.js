@@ -14,7 +14,7 @@
  * ici, sans être modifiés, pour que l'historique ne disparaisse pas.
  */
 
-import { dayKey } from './FitMetrics';
+import { REAL_WALK_MINUTES, dayKey, isWalk } from './FitMetrics';
 
 const DAYS_KEY = 'fit_days';
 const SESSIONS_KEY = 'fit_sessions';
@@ -194,11 +194,43 @@ function legacyCardio() {
 }
 
 /**
+ * Une marche ne compte qu'une fois :
+ *   - la même marche lue de plusieurs apps (Strava et Google Fit, par exemple :
+ *     elles se recouvrent sur plus de la moitié de la plus courte) : celle de
+ *     Strava est gardée, sinon la plus longue ; ses calories ou sa distance
+ *     manquantes viennent de l'autre ;
+ *   - la case « Marche » cochée dans l'app s'efface devant une marche mesurée
+ *     le même jour.
+ */
+function uniqueWalks(sessions) {
+  const checked = (s) => String(s.id).startsWith('app-cardio-walk-');
+  const strava = (s) => (/strava/i.test(s.app || '') ? 1 : 0);
+  const walks = [];
+  sessions
+    .filter((s) => isWalk(s) && !checked(s))
+    .sort((a, b) => strava(b) - strava(a) || b.minutes - a.minutes)
+    .forEach((s) => {
+      const index = walks.findIndex((w) => {
+        const shared = Math.min(w.endMs, s.endMs) - Math.max(w.startMs, s.startMs);
+        return shared > Math.min(w.endMs - w.startMs, s.endMs - s.startMs) / 2;
+      });
+      if (index < 0) walks.push(s);
+      else walks[index] = { ...walks[index], kcal: walks[index].kcal || s.kcal, km: walks[index].km || s.km };
+    });
+  const walkDays = new Set(walks.filter((s) => s.minutes >= REAL_WALK_MINUTES).map((s) => dayKey(new Date(s.startMs))));
+  return [
+    ...sessions.filter((s) => !isWalk(s) || (checked(s) && !walkDays.has(dayKey(new Date(s.startMs))))),
+    ...walks,
+  ];
+}
+
+/**
  * Réunit les séances importées et les anciennes, sans doublon :
  *   - une séance importée qui finit à moins de 5 min d'une ancienne séance de
  *     la même famille est la même séance : l'ancienne est gardée ;
  *   - une case « vélo » cochée à la main disparaît s'il existe une vraie
- *     séance de vélo le même jour.
+ *     séance de vélo le même jour ;
+ *   - marches : voir uniqueWalks.
  * @returns {Array} séances, la plus récente d'abord
  */
 export function mergeSessions(imported, legacy) {
@@ -208,7 +240,7 @@ export function mergeSessions(imported, legacy) {
     if (!duplicate) out.push(s);
   }
   const realBikeDays = new Set(out.filter((s) => s.kind === 'bike' && !s.manual).map((s) => dayKey(new Date(s.startMs))));
-  return out
+  return uniqueWalks(out)
     .filter((s) => !(s.manual && realBikeDays.has(dayKey(new Date(s.endMs)))))
     .sort((a, b) => b.startMs - a.startMs);
 }

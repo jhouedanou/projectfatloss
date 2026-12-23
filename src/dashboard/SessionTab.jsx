@@ -8,12 +8,12 @@ import {
 import { getAssetPath } from '../utils/paths';
 import GuidedSession, { loadSpeed, speedLabel } from './GuidedSession';
 import {
-  BIKE_CHOICES, CARDIO_ACTIVITIES, CIRCUIT_MET, KIND_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL,
+  BIKE_CHOICES, CARDIO_ACTIVITIES, CIRCUIT_MET, LIGHT_CIRCUIT_MET, DEFAULT_WEEKLY_GOAL,
   activityKcal, circuitMinutes, circuitSeconds, clampGoal, clockLabel, dailyDeficit, dayPlan, daySchedule, goalChoices,
-  cardioRate, cardioRates, minutesAtRate, parseClock,
+  cardioRate, cardioRates, minutesAtRate, parseClock, sessionKcal as kcalOf,
 } from '../services/Plan';
 import { REST_TIPS, dayProgram } from '../data/week';
-import { dayKey } from '../services/FitMetrics';
+import { REAL_WALK_MINUTES, dayKey, isWalk } from '../services/FitMetrics';
 import { addOwnSession, getWeeklyGoalKg, removeFitSession, setWeeklyGoalKg } from '../services/FitStore';
 
 const PROGRESS_KEY = 'fit_session_progress';
@@ -144,14 +144,16 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   const ownIds = new Set(CARDIO_ACTIVITIES.map((a) => ownCardio(a.key)).filter(Boolean).map((s) => String(s.id)));
   // Séances du jour venues d'ailleurs (Strava, Holofit, Health Connect…), hors musculation.
   const outside = todaySessions.filter((s) => s.kind !== 'strength' && !String(s.id).startsWith('app-'));
-  const sessionKcal = (s) => (Number(s.kcal) > 0 ? Number(s.kcal) : activityKcal(KIND_MET[s.kind] || KIND_MET.other, Number(s.minutes) || 0, weightKg));
+  const sessionKcal = (s) => kcalOf(s, weightKg);
+  // Marche du jour déjà mesurée (Strava…) : rien à cocher dans la liste.
+  const measuredWalk = outside.find((s) => isWalk(s) && s.minutes >= REAL_WALK_MINUTES);
   const cardioDone = [...todaySessions.filter((s) => ownIds.has(String(s.id))), ...outside];
   const cardioDoneKcal = cardioDone.reduce((sum, s) => sum + sessionKcal(s), 0);
   // Complément visé : des minutes de vélo, réglées d'office par l'intensité.
   // Jour de repos : rien de visé, sauf choix fait à la main.
   const chosenBike = progress.bikeMinutes ?? (program.rest ? 0 : intensity.bikeMinutes);
   // kcal par minute de chaque activité : mesurées sur les séances lues dans Health, sinon estimées.
-  const rates = useMemo(() => cardioRates(sessions), [sessions]);
+  const rates = useMemo(() => cardioRates(sessions, weightKg), [sessions, weightKg]);
   const rateOf = (activity) => cardioRate(activity, weightKg, rates);
   const targetKcal = Math.round(rateOf(CARDIO_ACTIVITIES[0]) * chosenBike);
 
@@ -259,12 +261,13 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
   /** Une activité de la liste : minutes conseillées, réglage, case « Fait ». */
   const cardioItem = (activity) => {
     const own = ownCardio(activity.key);
+    const outsideDone = activity.key === 'walk' ? measuredWalk : null;
     const minutes = own ? own.minutes : cardioMinutes(activity);
     const forComplement = minutesAtRate(leftComplement, rateOf(activity));
     const forDeficit = minutesAtRate(leftDeficit, rateOf(activity));
     const measured = rates[activity.key];
     return (
-      <li key={activity.key} className={own ? 'done' : ''}>
+      <li key={activity.key} className={own || outsideDone ? 'done' : ''}>
         <div className="se-cardio-head">
           <div>
             <strong>{activity.label}</strong>
@@ -276,34 +279,43 @@ export default function SessionTab({ sessions, weightKg, points = [], onChange }
                 : `Environ ${fmt(rateOf(activity), 1)} kcal par minute (estimation : aucune séance lue dans Health)`}
             </span>
           </div>
-          {!own && (
+          {!own && !outsideDone && (
             <div className="se-cardio-need">
               <strong>{forComplement ? duration(forComplement) : '—'}</strong>
               <span>{forComplement ? 'pour le complément' : 'complément atteint'}</span>
             </div>
           )}
         </div>
-        {!own && (
+        {!own && !outsideDone && (
           <p className="se-cardio-all">
             {forDeficit ? `Tout le déficit restant, sans rien retirer de l'assiette : ${duration(forDeficit)}` : 'Déficit du jour couvert.'}
           </p>
         )}
-        <div className="se-cardio-act">
-          {!own && (
-            <div className="se-stepper" role="group" aria-label={`Minutes de ${activity.label}`}>
-              <button type="button" onClick={() => stepCardio(activity, -CARDIO_STEP)} disabled={minutes <= CARDIO_STEP} aria-label={`5 minutes de moins de ${activity.label}`}><Minus size={18} aria-hidden="true" /></button>
-              <span aria-live="polite">{minutes} min</span>
-              <button type="button" onClick={() => stepCardio(activity, CARDIO_STEP)} disabled={minutes >= CARDIO_MAX} aria-label={`5 minutes de plus de ${activity.label}`}><Plus size={18} aria-hidden="true" /></button>
-            </div>
-          )}
-          <button type="button" className={`se-check${own ? ' done' : ''}`} role="checkbox" aria-checked={!!own} onClick={() => toggleCardio(activity)}>
-            <span className="se-box">{own && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
+        {outsideDone ? (
+          <p className="se-done">
+            <Check size={18} strokeWidth={3} aria-hidden="true" />
             <span>
-              {own ? `Fait : ${own.minutes} min` : 'Fait'}
-              <small> · environ {fmt(own ? sessionKcal(own) : Math.round(rateOf(activity) * minutes))} kcal</small>
+              Fait : {duration(outsideDone.minutes)}{outsideDone.km ? ` · ${fmt(outsideDone.km, 1)} km` : ''} · environ {fmt(sessionKcal(outsideDone))} kcal{outsideDone.app ? ` (${outsideDone.app})` : ''}
             </span>
-          </button>
-        </div>
+          </p>
+        ) : (
+          <div className="se-cardio-act">
+            {!own && (
+              <div className="se-stepper" role="group" aria-label={`Minutes de ${activity.label}`}>
+                <button type="button" onClick={() => stepCardio(activity, -CARDIO_STEP)} disabled={minutes <= CARDIO_STEP} aria-label={`5 minutes de moins de ${activity.label}`}><Minus size={18} aria-hidden="true" /></button>
+                <span aria-live="polite">{minutes} min</span>
+                <button type="button" onClick={() => stepCardio(activity, CARDIO_STEP)} disabled={minutes >= CARDIO_MAX} aria-label={`5 minutes de plus de ${activity.label}`}><Plus size={18} aria-hidden="true" /></button>
+              </div>
+            )}
+            <button type="button" className={`se-check${own ? ' done' : ''}`} role="checkbox" aria-checked={!!own} onClick={() => toggleCardio(activity)}>
+              <span className="se-box">{own && <Check size={15} strokeWidth={3} aria-hidden="true" />}</span>
+              <span>
+                {own ? `Fait : ${own.minutes} min` : 'Fait'}
+                <small> · environ {fmt(own ? sessionKcal(own) : Math.round(rateOf(activity) * minutes))} kcal</small>
+              </span>
+            </button>
+          </div>
+        )}
       </li>
     );
   };
